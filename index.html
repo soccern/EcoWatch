@@ -1,0 +1,2888 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoWatch Bengaluru — Hyperlocal Environmental Radar &amp; Civic Action Platform</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
+          },
+          colors: {
+            obsidian: {
+              800: '#161F30',
+              850: '#111827',
+              900: '#0C1220',
+              950: '#070B14'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet Map CSS & JS (100% Free & Keyless) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Lucide Icons, Chart.js & QRCode.js -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    /* Base Typography, Ambient Glow & Scrollbars */
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Inter', system-ui, sans-serif; overflow-x: hidden; }
+    .glass-surface { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+
+    .ambient-bg {
+      background-image:
+        radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.08), transparent 36%),
+        radial-gradient(circle at 88% 4%, rgba(6, 182, 212, 0.07), transparent 34%);
+    }
+
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(16, 185, 129, 0.55); }
+
+    /* Live Beacon Pulse */
+    @keyframes live-beacon {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.38); }
+    }
+    .live-dot { animation: live-beacon 1.9s ease-in-out infinite; }
+
+    /* Top Scroll Progress Bar & Sticky Header Elevation */
+    #scroll-progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 2.5px;
+      width: 0%;
+      background: linear-gradient(90deg, #10B981, #06B6D4, #38BDF8);
+      transition: width 0.08s linear;
+      z-index: 50;
+    }
+    .header-scrolled {
+      box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.32);
+    }
+
+    /* Staggered Scroll-Reveal Animations */
+    .scroll-reveal {
+      opacity: 0;
+      transform: translateY(18px) scale(0.985);
+      transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1), transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform;
+    }
+    .scroll-reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Interactive Hover-Lift & Modal Pop */
+    .hover-lift {
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .hover-lift:hover { transform: translateY(-3px); }
+
+    @keyframes modal-pop {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-pop { animation: modal-pop 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    /* Leaflet Custom Bengaluru Locality & Hazard Styling */
+    .leaflet-container { background: #070B14; font-family: 'Inter', sans-serif; }
+    .blr-locality-label {
+      background: rgba(7, 11, 20, 0.86);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #F8FAFC;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .blr-locality-label:hover, .blr-locality-label.active {
+      background: #10B981;
+      color: #070B14;
+      border-color: #FFFFFF;
+      transform: scale(1.08);
+      z-index: 999 !important;
+    }
+    .hazard-pin-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .hazard-pin-ring {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      opacity: 0.35;
+      animation: live-beacon 2s infinite;
+    }
+    .hazard-pin-core {
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.65);
+      position: relative;
+      z-index: 2;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #0C1220 !important;
+      color: #F8FAFC !important;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px !important;
+      padding: 0 !important;
+      overflow: hidden;
+    }
+    .leaflet-popup-content { margin: 0 !important; width: 256px !important; }
+    .leaflet-popup-tip { background: #0C1220 !important; }
+
+    /* Fullscreen Map Support */
+    .map-fullscreen {
+      position: fixed !important;
+      inset: 12px !important;
+      z-index: 55 !important;
+      height: calc(100vh - 24px) !important;
+      max-height: none !important;
+      border-radius: 20px !important;
+    }
+
+    /* Drawer Transitions */
+    #case-dossier-drawer { transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
+    #case-dossier-drawer.drawer-closed { transform: translateX(100%); }
+    #case-dossier-drawer.drawer-open { transform: translateX(0); }
+
+    /* QR Code container styling */
+    #upi-qr-container img, #upi-qr-container canvas {
+      margin: 0 auto;
+      border-radius: 10px;
+    }
+
+    /* Print Styling for Receipt */
+    @media print {
+      body * { visibility: hidden; }
+      #fund-receipt-box, #fund-receipt-box * { visibility: visible; }
+      #fund-receipt-box {
+        position: fixed;
+        inset: 24px;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: 2px solid #10b981 !important;
+        padding: 24px !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="ambient-bg bg-slate-50 dark:bg-obsidian-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-300 selection:bg-emerald-500/25 selection:text-emerald-400">
+
+  <!-- ======================================================================= -->
+  <!-- CLEAN STICKY GLASSMORPHIC HEADER (NO ADMIN MODE)                        -->
+  <!-- ======================================================================= -->
+  <header id="main-header" class="sticky top-0 z-40 bg-white/85 dark:bg-obsidian-950/85 glass-surface border-b border-slate-200/80 dark:border-white/[0.08] transition-shadow duration-300">
+    <div id="scroll-progress-bar"></div>
+    <div class="max-w-[1520px] mx-auto px-4 sm:px-6">
+      <div class="h-16 flex items-center justify-between gap-3">
+
+        <!-- Brand Logo -->
+        <button onclick="switchTab('map')" class="flex items-center gap-3 min-w-0 text-left group">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 flex items-center justify-center shadow-lg shadow-emerald-500/25 flex-shrink-0 group-hover:scale-105 transition">
+            <i data-lucide="radar" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-sm sm:text-base font-display font-extrabold tracking-tight text-slate-900 dark:text-white truncate">
+                EcoWatch <span class="text-emerald-600 dark:text-emerald-400">Bengaluru</span>
+              </h1>
+              <span class="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 live-dot"></span>
+                78 WARDS LIVE
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">
+              Hyperlocal Environmental Radar · Civic Action · Community Fundraiser
+            </p>
+          </div>
+        </button>
+
+        <!-- 5 Simple Navigation Tabs (Desktop) -->
+        <nav class="hidden xl:flex items-center bg-slate-100/90 dark:bg-obsidian-900/90 p-1 rounded-xl border border-slate-200 dark:border-white/[0.08]">
+          <button onclick="switchTab('map')" id="nav-map" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="map" class="w-3.5 h-3.5"></i> Radar Map
+          </button>
+          <button onclick="switchTab('report')" id="nav-report" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="camera" class="w-3.5 h-3.5"></i> Report Issue
+          </button>
+          <button onclick="switchTab('fund')" id="nav-fund" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="heart-handshake" class="w-3.5 h-3.5 text-emerald-500"></i> Fund &amp; Sponsor
+          </button>
+          <button onclick="switchTab('tracker')" id="nav-tracker" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="kanban-square" class="w-3.5 h-3.5"></i> Action Tracker
+            <span id="nav-tracker-badge" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">0</span>
+          </button>
+          <button onclick="switchTab('analytics')" id="nav-analytics" class="nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Analytics
+          </button>
+        </nav>
+
+        <!-- Right Controls: Theme Toggle & Reset Demo Data -->
+        <div class="flex items-center gap-2">
+          <button onclick="toggleTheme()" id="btn-theme-toggle" title="Toggle Dark / Light Mode"
+            class="p-2 rounded-xl bg-slate-100 dark:bg-obsidian-900 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-amber-300 hover:border-emerald-500/50 transition">
+            <i id="theme-icon" data-lucide="sun" class="w-4 h-4"></i>
+          </button>
+          <button onclick="openResetModal()" title="Reset Demo Data"
+            class="p-2 rounded-xl bg-slate-100 dark:bg-obsidian-900 border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-rose-500 hover:border-rose-500/40 transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile & Tablet Navigation Strip -->
+      <div class="xl:hidden pb-2.5 flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
+        <button onclick="switchTab('map')" id="mnav-map" class="mnav-tab flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="map" class="w-3.5 h-3.5"></i> Radar Map
+        </button>
+        <button onclick="switchTab('report')" id="mnav-report" class="mnav-tab flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="camera" class="w-3.5 h-3.5"></i> Report Issue
+        </button>
+        <button onclick="switchTab('fund')" id="mnav-fund" class="mnav-tab flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="heart-handshake" class="w-3.5 h-3.5"></i> Fund &amp; Sponsor
+        </button>
+        <button onclick="switchTab('tracker')" id="mnav-tracker" class="mnav-tab flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="kanban-square" class="w-3.5 h-3.5"></i> Action Tracker
+        </button>
+        <button onclick="switchTab('analytics')" id="mnav-analytics" class="mnav-tab flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Analytics
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Citywide Telemetry Ribbon -->
+  <div class="bg-white/60 dark:bg-obsidian-900/60 border-b border-slate-200/80 dark:border-white/[0.06]">
+    <div class="max-w-[1520px] mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div class="flex flex-wrap items-center gap-4 sm:gap-6">
+        <span class="flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+          Critical: <strong id="kpi-critical" class="font-mono text-rose-600 dark:text-rose-400">0</strong>
+        </span>
+        <span class="flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+          Active: <strong id="kpi-active" class="font-mono text-slate-900 dark:text-white">0</strong>
+        </span>
+        <span class="flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          Resolved: <strong id="kpi-resolved" class="font-mono text-emerald-600 dark:text-emerald-400">0</strong>
+        </span>
+        <span class="hidden sm:flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+          <i data-lucide="indian-rupee" class="w-3.5 h-3.5 text-emerald-500"></i>
+          Civic Fund Raised: <strong id="kpi-raised" class="font-mono text-emerald-600 dark:text-emerald-400">₹0</strong>
+        </span>
+      </div>
+      <div class="text-[10px] font-mono text-slate-500 dark:text-slate-400 hidden md:block">
+        Bengaluru 78-Ward Telemetry · BBMP / KSPCB / BWSSB
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MAIN VIEWPORT                                                           -->
+  <!-- ======================================================================= -->
+  <main class="flex-1 max-w-[1520px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: RADAR MAP (78 LOCALITIES + HYBRID/SATELLITE/STREET LAYERS)     -->
+    <!-- ===================================================================== -->
+    <section id="view-map" class="space-y-5">
+
+      <!-- Search, Radius & Quick Action Bar -->
+      <div class="scroll-reveal bg-white dark:bg-obsidian-850/90 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-4 shadow-sm space-y-3.5">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <!-- Autocomplete Search across 78 Localities -->
+          <div class="relative flex-1 max-w-xl">
+            <i data-lucide="search" class="w-4 h-4 text-emerald-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="locality-search-input" oninput="onLocalitySearchInput(this.value)" onfocus="onLocalitySearchInput(this.value)"
+              placeholder="Search any of 78 Bengaluru localities (e.g., Basavanagudi, Hebbal, Jakkur, Brookefield)..."
+              class="w-full pl-10 pr-24 py-2.5 text-xs sm:text-sm bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button onclick="locateMeBengaluru()"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center gap-1 transition">
+              <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Locate</span>
+            </button>
+            <div id="locality-autocomplete-menu" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/15 rounded-xl shadow-2xl max-h-72 overflow-y-auto custom-scrollbar divide-y divide-slate-100 dark:divide-white/[0.06]">
+            </div>
+          </div>
+
+          <!-- Scan Radius & Layer Toggles -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10">
+              <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Radius:</span>
+              <input type="range" id="scan-radius-slider" min="500" max="5000" step="250" value="2000" oninput="onRadiusChange(this.value)"
+                class="w-20 sm:w-24 accent-emerald-500 cursor-pointer" />
+              <span id="scan-radius-label" class="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400 w-12 text-right">2.0 km</span>
+            </div>
+
+            <button onclick="toggleMapLabels()" id="btn-layer-labels"
+              class="px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35">
+              <i data-lucide="tag" class="w-3.5 h-3.5"></i> Labels
+            </button>
+            <button onclick="toggleMapHalos()" id="btn-layer-halos"
+              class="px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35">
+              <i data-lucide="circle-dot" class="w-3.5 h-3.5"></i> Halos
+            </button>
+            <button onclick="switchTab('report')"
+              class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-xs font-display font-bold shadow-md shadow-emerald-600/20 transition flex items-center gap-1.5">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Report Issue
+            </button>
+          </div>
+        </div>
+
+        <!-- BBMP Zone & Quick Locality Pills -->
+        <div id="bbmp-zone-bar" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-0.5"></div>
+      </div>
+
+      <!-- Main Split Layout: Upgraded Map + Right Locality Intelligence Rail -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+
+        <!-- Upgraded Map Viewport -->
+        <div id="map-wrapper" class="xl:col-span-8 relative rounded-2xl overflow-hidden border border-slate-200 dark:border-white/[0.08] bg-obsidian-950 shadow-xl min-h-[500px] lg:min-h-[640px] flex flex-col">
+
+          <!-- Top-Left HUD: Coordinates + Quick Map Filter Pills -->
+          <div class="absolute top-3 left-3 z-[400] flex flex-col gap-2 pointer-events-none max-w-[72%]">
+            <div class="pointer-events-auto px-3 py-1.5 rounded-xl bg-obsidian-950/85 glass-surface border border-white/15 text-white inline-flex items-center gap-2 shadow-lg w-fit">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+              <span class="text-[11px] font-display font-bold">Bengaluru Radar</span>
+              <span class="text-[10px] font-mono text-slate-400 border-l border-white/15 pl-2 hidden sm:inline" id="map-coord-readout">12.9406°N, 77.5738°E</span>
+            </div>
+
+            <!-- Quick Map Filter Pills -->
+            <div class="pointer-events-auto flex flex-wrap items-center gap-1.5">
+              <button onclick="setMapQuickFilter('all')" id="mflt-all" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500 text-slate-950 shadow transition">All</button>
+              <button onclick="setMapQuickFilter('critical')" id="mflt-critical" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-obsidian-950/85 text-slate-200 border border-white/15 hover:border-rose-400 transition">Critical Only</button>
+              <button onclick="setMapQuickFilter('needs_funding')" id="mflt-needs_funding" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-obsidian-950/85 text-slate-200 border border-white/15 hover:border-amber-400 transition">Needs Funding</button>
+              <button onclick="setMapQuickFilter('resolved')" id="mflt-resolved" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-obsidian-950/85 text-slate-200 border border-white/15 hover:border-emerald-400 transition">Resolved</button>
+            </div>
+          </div>
+
+          <!-- Top-Right HUD: Base Layer Switcher (Hybrid / Satellite / Street) -->
+          <div class="absolute top-3 right-3 z-[400] flex items-center bg-obsidian-950/85 glass-surface p-1 rounded-xl border border-white/15 shadow-lg">
+            <button onclick="setMapBaseLayer('hybrid')" id="blayer-hybrid" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500 text-slate-950 transition">Hybrid</button>
+            <button onclick="setMapBaseLayer('satellite')" id="blayer-satellite" class="px-2.5 py-1 rounded-lg text-[10px] font-bold text-slate-300 hover:text-white transition">Satellite</button>
+            <button onclick="setMapBaseLayer('street')" id="blayer-street" class="px-2.5 py-1 rounded-lg text-[10px] font-bold text-slate-300 hover:text-white transition">Street</button>
+          </div>
+
+          <!-- Right-Middle Floating Map Quick Controls -->
+          <div class="absolute right-3 top-1/2 -translate-y-1/2 z-[400] flex flex-col gap-1.5">
+            <button onclick="mapZoomIn()" title="Zoom In" class="w-9 h-9 rounded-xl bg-obsidian-950/85 glass-surface border border-white/15 text-white hover:bg-emerald-500 hover:text-slate-950 flex items-center justify-center shadow-lg transition">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+            <button onclick="mapZoomOut()" title="Zoom Out" class="w-9 h-9 rounded-xl bg-obsidian-950/85 glass-surface border border-white/15 text-white hover:bg-emerald-500 hover:text-slate-950 flex items-center justify-center shadow-lg transition">
+              <i data-lucide="minus" class="w-4 h-4"></i>
+            </button>
+            <button onclick="resetBengaluruView()" title="Reset Full Bengaluru View" class="w-9 h-9 rounded-xl bg-obsidian-950/85 glass-surface border border-white/15 text-white hover:bg-emerald-500 hover:text-slate-950 flex items-center justify-center shadow-lg transition">
+              <i data-lucide="globe" class="w-4 h-4"></i>
+            </button>
+            <button onclick="locateMeBengaluru()" title="Locate Me (GPS)" class="w-9 h-9 rounded-xl bg-obsidian-950/85 glass-surface border border-white/15 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 flex items-center justify-center shadow-lg transition">
+              <i data-lucide="crosshair" class="w-4 h-4"></i>
+            </button>
+            <button onclick="toggleMapFullscreen()" id="btn-map-fullscreen" title="Toggle Fullscreen Map" class="w-9 h-9 rounded-xl bg-obsidian-950/85 glass-surface border border-white/15 text-white hover:bg-emerald-500 hover:text-slate-950 flex items-center justify-center shadow-lg transition">
+              <i data-lucide="maximize" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Bottom-Left Severity Legend -->
+          <div class="absolute bottom-3 left-3 z-[400] px-3 py-1.5 rounded-xl bg-obsidian-950/85 glass-surface border border-white/15 text-[10px] font-semibold text-slate-200 flex items-center gap-3 shadow-lg">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Critical</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> High</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span> Medium</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Resolved</span>
+          </div>
+
+          <div id="bengaluru-satellite-map" class="w-full flex-1 min-h-[500px] lg:min-h-[640px] z-10"></div>
+
+          <div id="map-offline-fallback" class="hidden absolute inset-0 z-20 bg-obsidian-950 flex flex-col items-center justify-center p-6 text-center space-y-3">
+            <i data-lucide="wifi-off" class="w-10 h-10 text-emerald-400"></i>
+            <h3 class="text-sm font-display font-bold text-white">Map Tiles Unavailable Offline</h3>
+            <p class="text-xs text-slate-400 max-w-sm">Use the locality search bar or BBMP zone buttons above to inspect all 78 Bengaluru wards.</p>
+          </div>
+        </div>
+
+        <!-- Right Locality Intelligence Sidebar -->
+        <aside class="xl:col-span-4 bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-sm flex flex-col overflow-hidden max-h-[640px]">
+          <div class="p-4 border-b border-slate-200 dark:border-white/[0.08] bg-gradient-to-br from-slate-50 to-emerald-50/40 dark:from-obsidian-900 dark:to-emerald-950/20 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span id="intel-zone-badge" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                    BBMP South
+                  </span>
+                  <span class="text-[10px] font-mono text-slate-400" id="intel-radius-text">Within 2.0 km</span>
+                </div>
+                <h2 id="intel-locality-name" class="text-lg font-display font-extrabold text-slate-900 dark:text-white truncate mt-1">
+                  Basavanagudi
+                </h2>
+                <p id="intel-locality-desc" class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                  Heritage residential &amp; Gandhi Bazaar market belt
+                </p>
+              </div>
+
+              <!-- Eco-Health Score Dial -->
+              <div class="flex-shrink-0 text-center px-3 py-2 rounded-xl bg-white dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 shadow-sm">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Eco-Health</span>
+                <span id="intel-eco-score" class="text-2xl font-mono font-extrabold text-emerald-500 leading-tight">--</span>
+                <span class="block text-[9px] font-bold text-slate-500">/100</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="rounded-xl bg-white/80 dark:bg-obsidian-950/70 border border-slate-200/80 dark:border-white/[0.08] py-1.5 px-2">
+                <span class="block text-[9px] font-bold uppercase text-slate-400">In Radius</span>
+                <span id="intel-count-total" class="text-sm font-mono font-bold text-slate-900 dark:text-white">0</span>
+              </div>
+              <div class="rounded-xl bg-white/80 dark:bg-obsidian-950/70 border border-slate-200/80 dark:border-white/[0.08] py-1.5 px-2">
+                <span class="block text-[9px] font-bold uppercase text-slate-400">Critical</span>
+                <span id="intel-count-crit" class="text-sm font-mono font-bold text-rose-500">0</span>
+              </div>
+              <div class="rounded-xl bg-white/80 dark:bg-obsidian-950/70 border border-slate-200/80 dark:border-white/[0.08] py-1.5 px-2">
+                <span class="block text-[9px] font-bold uppercase text-slate-400">Top Risk</span>
+                <span id="intel-top-risk" class="text-[11px] font-bold text-amber-600 dark:text-amber-400 truncate block">--</span>
+              </div>
+            </div>
+
+            <button onclick="runAILocalityAudit()" id="btn-ai-audit"
+              class="w-full py-2 px-3 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white text-xs font-display font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-cyan-300 dark:text-white"></i>
+              <span>Run Smart Locality Audit</span>
+            </button>
+
+            <div id="ai-audit-output" class="hidden rounded-xl bg-slate-900 text-slate-100 dark:bg-obsidian-950 border border-emerald-500/30 p-3 text-[11px] leading-relaxed space-y-1.5"></div>
+          </div>
+
+          <div class="px-4 py-2 bg-slate-50/80 dark:bg-obsidian-900/80 border-b border-slate-200 dark:border-white/[0.06] flex items-center justify-between text-[11px]">
+            <span class="font-bold text-slate-700 dark:text-slate-300">Nearby Hazards (Sorted by Distance)</span>
+            <span class="font-mono text-[10px] text-slate-400">Click to inspect</span>
+          </div>
+
+          <div id="intel-hazard-list" class="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2.5"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: REPORT ISSUE (AI AUTO-TAGGER + DUPLICATE ENGINE)               -->
+    <!-- ===================================================================== -->
+    <section id="view-report" class="hidden space-y-5">
+      <div class="scroll-reveal bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-5 shadow-sm space-y-3.5">
+        <div>
+          <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            AI Auto-Tagging · Haversine 450m Duplicate Guard
+          </span>
+          <h2 class="text-lg font-display font-extrabold text-slate-900 dark:text-white">
+            Report Local Environmental Issue
+          </h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Upload field evidence or test one of the 4 Bengaluru demo scenarios below to experience instant AI severity tagging and duplicate suppression.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+          <button type="button" onclick="loadDemoScenario('basavanagudi_trash')"
+            class="hover-lift p-3.5 rounded-xl text-left border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/15 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-300 uppercase">Tests Duplicate Engine</span>
+              <i data-lucide="trash-2" class="w-4 h-4 text-amber-500"></i>
+            </div>
+            <p class="text-xs font-bold text-slate-900 dark:text-white mt-1">Basavanagudi Trash Pile</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">Near DVG Road · Triggers Dup Alert</p>
+          </button>
+
+          <button type="button" onclick="loadDemoScenario('peenya_factory')"
+            class="hover-lift p-3.5 rounded-xl text-left border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/15 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono font-bold text-rose-700 dark:text-rose-300 uppercase">Critical Industrial</span>
+              <i data-lucide="factory" class="w-4 h-4 text-rose-500"></i>
+            </div>
+            <p class="text-xs font-bold text-slate-900 dark:text-white mt-1">Peenya Chemical Smoke</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">Phase 2 · KSPCB Air Alert</p>
+          </button>
+
+          <button type="button" onclick="loadDemoScenario('bellandur_foam')"
+            class="hover-lift p-3.5 rounded-xl text-left border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/15 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono font-bold text-cyan-700 dark:text-cyan-300 uppercase">Water &amp; Lake Hazard</span>
+              <i data-lucide="waves" class="w-4 h-4 text-cyan-500"></i>
+            </div>
+            <p class="text-xs font-bold text-slate-900 dark:text-white mt-1">Bellandur Lake Frothing</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">Kempapura Outlet · Toxic Foam</p>
+          </button>
+
+          <button type="button" onclick="loadDemoScenario('whitefield_debris')"
+            class="hover-lift p-3.5 rounded-xl text-left border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 transition">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300 uppercase">Construction Debris</span>
+              <i data-lucide="hard-hat" class="w-4 h-4 text-emerald-500"></i>
+            </div>
+            <p class="text-xs font-bold text-slate-900 dark:text-white mt-1">Whitefield C&amp;D Dumping</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">ITPL Main Rd · PM10 Dust</p>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <form id="report-form" onsubmit="submitNewReport(event)" class="lg:col-span-7 bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-5 shadow-sm space-y-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">1. Field Photo Evidence</label>
+              <button type="button" onclick="runAIPhotoAnalysis()"
+                class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-[11px] font-bold flex items-center gap-1.5 shadow-sm transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>AI Analyze &amp; Auto-Tag</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <label class="flex flex-col items-center justify-center h-36 rounded-xl border-2 border-dashed border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-obsidian-950 hover:border-emerald-500/60 cursor-pointer transition p-4 text-center">
+                <i data-lucide="upload-cloud" class="w-7 h-7 text-emerald-500 mb-1.5"></i>
+                <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Upload Photo or Drop Here</span>
+                <span class="text-[10px] text-slate-400 mt-0.5">JPG, PNG, WEBP · Instant Preview</span>
+                <input type="file" id="rep-photo-input" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden" />
+              </label>
+
+              <div class="relative h-36 rounded-xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-white/10">
+                <img id="rep-photo-preview" src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Garbage_in_Bangalore.jpg/1280px-Garbage_in_Bangalore.jpg"
+                  referrerpolicy="no-referrer" onerror="this.src=fallbackImgUrl('Bengaluru Field Evidence')"
+                  class="w-full h-full object-cover" />
+                <span id="rep-photo-badge" class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-obsidian-950/80 text-[10px] font-mono text-emerald-300 border border-white/15">
+                  Preview Ready
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">2. Bengaluru Locality (78 Wards) *</label>
+              <select id="rep-locality" onchange="onReportLocalityChange()" required
+                class="w-full text-xs font-semibold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">3. Environmental Category *</label>
+              <select id="rep-category" onchange="checkRealTimeDuplicates()" required
+                class="w-full text-xs font-semibold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white">
+                <option value="Solid Waste / Blackspot">Solid Waste / Blackspot</option>
+                <option value="Industrial Emissions">Industrial Emissions</option>
+                <option value="Water & Lake Pollution">Water &amp; Lake Pollution</option>
+                <option value="Drainage & Rajakaluve">Drainage &amp; Rajakaluve</option>
+                <option value="Air & Vehicular Smog">Air &amp; Vehicular Smog</option>
+                <option value="Open Waste Burning">Open Waste Burning</option>
+                <option value="Tree Loss & Canopy">Tree Loss &amp; Canopy</option>
+                <option value="Construction Dust & Debris">Construction Dust &amp; Debris</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">4. Incident Headline *</label>
+            <input type="text" id="rep-title" oninput="checkRealTimeDuplicates()" required placeholder="e.g., Overflowing unsegregated trash blackspot near DVG Road corner"
+              class="w-full text-xs bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">5. Field Observation &amp; Area Affected *</label>
+            <textarea id="rep-desc" rows="3" oninput="checkRealTimeDuplicates()" required placeholder="Describe odor, smoke visibility, blocked drains, nearby schools/hospitals..."
+              class="w-full text-xs bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3.5 py-2.5 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Severity</label>
+              <select id="rep-severity" class="w-full text-xs font-bold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white">
+                <option value="Critical">Critical (Immediate)</option>
+                <option value="High" selected>High (24h SLA)</option>
+                <option value="Medium">Medium (48h SLA)</option>
+                <option value="Low">Low (72h SLA)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Impact Radius (m)</label>
+              <input type="number" id="rep-radius" value="400" min="100" max="3000" step="50"
+                class="w-full text-xs font-mono font-bold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Civic Agency</label>
+              <input type="text" id="rep-agency" value="BBMP Solid Waste Mgmt"
+                class="w-full text-xs font-semibold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
+            </div>
+          </div>
+
+          <input type="hidden" id="rep-lat" value="12.9406" />
+          <input type="hidden" id="rep-lng" value="77.5738" />
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-white/[0.08]">
+            <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400" id="rep-pin-coords">Pinned: 12.9406°N, 77.5738°E</span>
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-xs font-display font-bold shadow-lg shadow-emerald-600/25 transition flex items-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span>Submit Geo-Verified Hazard Ticket</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Right Column: Duplicate Detector & AI Auto-Tagger -->
+        <div class="lg:col-span-5 space-y-4">
+          <div id="dup-detector-card" class="bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+                  <i data-lucide="git-compare" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-xs font-display font-bold text-slate-900 dark:text-white">Real-Time Duplicate Engine</h3>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400">Haversine 450m Geo-Fence + Text Similarity</p>
+                </div>
+              </div>
+              <span id="dup-status-badge" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">CLEAR</span>
+            </div>
+            <div id="dup-alert-body" class="text-xs text-slate-500 dark:text-slate-400">
+              No duplicate hazards detected within 450m of this pin. Submitting creates a new primary civic ticket.
+            </div>
+            <div id="dup-match-actions" class="hidden pt-2 border-t border-amber-500/25 flex flex-wrap gap-2">
+              <button type="button" onclick="mergeIntoExistingDuplicate()"
+                class="flex-1 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
+                <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
+                <span>Upvote &amp; Merge (Save ₹28.5k)</span>
+              </button>
+              <button type="button" onclick="openDossier(detectedDuplicateId)"
+                class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-obsidian-950 hover:bg-slate-200 dark:hover:bg-obsidian-800 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-white/10 transition">
+                Inspect Match
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-4 shadow-sm space-y-3">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <i data-lucide="cpu" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h3 class="text-xs font-display font-bold text-slate-900 dark:text-white">AI Severity &amp; Agency Auto-Tagger</h3>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">Automated triage for BBMP, KSPCB &amp; BWSSB</p>
+              </div>
+            </div>
+            <div id="ai-tagger-result" class="rounded-xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 p-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Click <strong>"AI Analyze &amp; Auto-Tag"</strong> or select a Demo Scenario to run instant classification, severity scoring, and agency routing.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: FUND & SPONSOR HUB (CROWDFUND + CORPORATE CSR)                 -->
+    <!-- ===================================================================== -->
+    <section id="view-fund" class="hidden space-y-6">
+
+      <!-- Hero Funding Banner -->
+      <div class="scroll-reveal relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-obsidian-900 to-emerald-950 text-white border border-emerald-500/25 p-5 sm:p-7 shadow-xl">
+        <div class="absolute -right-20 -top-20 w-64 h-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
+        <div class="absolute left-1/3 -bottom-24 w-72 h-72 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none"></div>
+
+        <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="space-y-2 max-w-xl">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">
+                Community Crowdfund + Sec. 135 CSR
+              </span>
+              <span class="text-xs font-semibold text-cyan-300 flex items-center gap-1">
+                <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Instant UPI QR · Card · NetBanking
+              </span>
+            </div>
+            <h2 class="text-xl sm:text-2xl font-display font-extrabold tracking-tight">
+              Fund Verified Bengaluru Cleanups &amp; Adopt-a-Spot
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Chip in ₹250+ via UPI/Card or commit a Corporate CSR grant to fast-track remediation, auto-verify reported hazards, and generate an instant printable impact receipt.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap gap-2.5 flex-shrink-0">
+            <button onclick="openFundModal(null, 'crowdfund')"
+              class="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 text-xs font-display font-extrabold shadow-lg shadow-emerald-500/25 transition flex items-center gap-2">
+              <i data-lucide="heart-handshake" class="w-4 h-4"></i>
+              <span>Contribute Now</span>
+            </button>
+            <button onclick="openFundModal(null, 'csr')"
+              class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-display font-bold border border-white/20 transition flex items-center gap-2">
+              <i data-lucide="building-2" class="w-4 h-4 text-emerald-300"></i>
+              <span>Corporate CSR Grant</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 Live Funding KPI Cards -->
+        <div class="relative grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mt-6">
+          <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 backdrop-blur-md">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Total Raised</span>
+            <p id="fund-kpi-total" class="text-xl font-mono font-extrabold text-emerald-400 mt-1">₹0</p>
+            <span class="text-[10px] text-slate-400">Crowdfund + CSR</span>
+          </div>
+          <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 backdrop-blur-md">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Community Backers</span>
+            <p id="fund-kpi-donors" class="text-xl font-mono font-extrabold text-cyan-300 mt-1">0</p>
+            <span class="text-[10px] text-slate-400">Bengaluru Citizens</span>
+          </div>
+          <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 backdrop-blur-md">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">CSR Partners</span>
+            <p id="fund-kpi-csr" class="text-xl font-mono font-extrabold text-amber-300 mt-1">0</p>
+            <span class="text-[10px] text-slate-400">Sec. 135 Adopted</span>
+          </div>
+          <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 backdrop-blur-md">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Fully Funded</span>
+            <p id="fund-kpi-full" class="text-xl font-mono font-extrabold text-emerald-300 mt-1">0</p>
+            <span class="text-[10px] text-slate-400">100% Fast-Tracked</span>
+          </div>
+          <div class="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 backdrop-blur-md col-span-2 sm:col-span-1">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Municipal Savings</span>
+            <p id="fund-kpi-savings" class="text-xl font-mono font-extrabold text-white mt-1">₹0</p>
+            <span class="text-[10px] text-slate-400">Duplicate suppression</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Campaigns Grid + Live Contributors Feed -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div class="xl:col-span-8 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-display font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i data-lucide="flame" class="w-4 h-4 text-emerald-500"></i> Active Remediation Campaigns
+            </h3>
+            <div class="flex items-center gap-1.5">
+              <button onclick="setFundFilter('all')" id="fund-flt-all" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white">All Active</button>
+              <button onclick="setFundFilter('needs')" id="fund-flt-needs" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-slate-200 dark:bg-obsidian-800 text-slate-600 dark:text-slate-300">Needs Funding</button>
+              <button onclick="setFundFilter('funded')" id="fund-flt-funded" class="px-3 py-1 rounded-lg text-[11px] font-bold bg-slate-200 dark:bg-obsidian-800 text-slate-600 dark:text-slate-300">100% Funded</button>
+            </div>
+          </div>
+
+          <div id="fund-campaigns-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <aside class="xl:col-span-4 bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 dark:border-white/[0.08] flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-display font-bold uppercase tracking-wider text-slate-900 dark:text-white">Live Contributors &amp; Sponsors</h3>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400">Real-time verified civic ledger</p>
+            </div>
+            <span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
+          </div>
+          <div id="fund-contributors-feed" class="p-3.5 space-y-2.5 max-h-[620px] overflow-y-auto custom-scrollbar"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: ACTION TRACKER (4-STAGE PIPELINE, KANBAN & TABLE)              -->
+    <!-- ===================================================================== -->
+    <section id="view-tracker" class="hidden space-y-5">
+
+      <!-- 4-Stage Interactive Pipeline -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-display font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              4-Stage Civic Resolution Pipeline
+            </span>
+            <span class="hidden sm:inline-block text-[11px] text-slate-500 dark:text-slate-400">
+              Click any stage card to filter tickets
+            </span>
+          </div>
+          <button id="btn-clear-stage-focus" onclick="selectStageFromPipeline('ALL')" class="hidden text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1">
+            <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Show All Stages
+          </button>
+        </div>
+        <div id="tracker-stage-pipeline" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Filter & View Switch Bar -->
+      <div class="scroll-reveal bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-3.5 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 flex-1">
+            <div class="relative sm:col-span-2 lg:col-span-1">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="tracker-search" oninput="renderActionTracker()" placeholder="Search ID, ward..."
+                class="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+            </div>
+            <select id="tracker-cat" onchange="renderActionTracker()"
+              class="text-xs font-semibold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-slate-700 dark:text-slate-200">
+              <option value="ALL">All Categories</option>
+              <option value="Solid Waste / Blackspot">Solid Waste / Blackspot</option>
+              <option value="Water & Lake Pollution">Water &amp; Lake Pollution</option>
+              <option value="Industrial Emissions">Industrial Emissions</option>
+              <option value="Drainage & Rajakaluve">Drainage &amp; Rajakaluve</option>
+              <option value="Air & Vehicular Smog">Air &amp; Vehicular Smog</option>
+              <option value="Open Waste Burning">Open Waste Burning</option>
+              <option value="Tree Loss & Canopy">Tree Loss &amp; Canopy</option>
+              <option value="Construction Dust & Debris">Construction Dust &amp; Debris</option>
+            </select>
+            <select id="tracker-sev" onchange="renderActionTracker()"
+              class="text-xs font-semibold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-slate-700 dark:text-slate-200">
+              <option value="ALL">All Severities</option>
+              <option value="Critical">Critical</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <select id="tracker-status" onchange="renderActionTracker()"
+              class="text-xs font-semibold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-slate-700 dark:text-slate-200">
+              <option value="ALL">All 4 Stages</option>
+              <option value="Reported">1 · Reported</option>
+              <option value="Verified">2 · Verified</option>
+              <option value="In Progress">3 · In Progress</option>
+              <option value="Resolved">4 · Resolved</option>
+            </select>
+            <label class="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 cursor-pointer">
+              <input type="checkbox" id="tracker-csr-only" onchange="renderActionTracker()" class="rounded accent-emerald-500" />
+              <span>Funded Only</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <div class="inline-flex bg-slate-100 dark:bg-obsidian-950 p-1 rounded-xl border border-slate-200 dark:border-white/10">
+              <button type="button" onclick="setTrackerMode('kanban')" id="btn-mode-kanban" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                <i data-lucide="kanban-square" class="w-3.5 h-3.5"></i> Board
+              </button>
+              <button type="button" onclick="setTrackerMode('table')" id="btn-mode-table" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                <i data-lucide="table-2" class="w-3.5 h-3.5"></i> Table
+              </button>
+            </div>
+            <button type="button" onclick="exportCSV()" class="px-3 py-2 rounded-xl bg-slate-900 dark:bg-white/10 hover:bg-slate-800 text-white text-xs font-bold border border-slate-700 dark:border-white/15 transition flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tracker-kanban-view" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start"></div>
+
+      <div id="tracker-table-view" class="hidden bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] shadow-sm overflow-hidden">
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-obsidian-900 border-b border-slate-200 dark:border-white/[0.08] text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <th class="py-3 px-4">Ticket / Hazard</th>
+                <th class="py-3 px-3">Locality</th>
+                <th class="py-3 px-3">Severity</th>
+                <th class="py-3 px-3">Funding</th>
+                <th class="py-3 px-3">Stage</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tracker-table-body" class="divide-y divide-slate-200 dark:divide-white/[0.06] text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: WARD ANALYTICS & BENGALURU ECO-HEALTH LEADERBOARD              -->
+    <!-- ===================================================================== -->
+    <section id="view-analytics" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="scroll-reveal bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-5 shadow-sm">
+          <h3 class="text-xs font-display font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">Incidents by Environmental Category</h3>
+          <div class="h-64 relative"><canvas id="chart-category"></canvas></div>
+        </div>
+        <div class="scroll-reveal bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-5 shadow-sm">
+          <h3 class="text-xs font-display font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">4-Stage Resolution Funnel</h3>
+          <div class="h-64 relative"><canvas id="chart-status"></canvas></div>
+        </div>
+        <div class="scroll-reveal bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-5 shadow-sm">
+          <h3 class="text-xs font-display font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-3">Funding Raised by BBMP Zone (₹)</h3>
+          <div class="h-64 relative"><canvas id="chart-zone-funding"></canvas></div>
+        </div>
+        <div class="scroll-reveal bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-display font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Bengaluru Ward Eco-Health Leaderboard</h3>
+            <span class="text-[10px] font-mono text-emerald-500">Click ward to fly on map</span>
+          </div>
+          <div id="ward-leaderboard-list" class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- SLIDE-OVER CASE DOSSIER DRAWER                                          -->
+  <!-- ======================================================================= -->
+  <div id="dossier-backdrop" onclick="closeDossier()" class="hidden fixed inset-0 z-50 bg-obsidian-950/70 backdrop-blur-sm"></div>
+  <aside id="case-dossier-drawer" class="drawer-closed fixed top-0 right-0 bottom-0 z-50 w-full max-w-lg bg-white dark:bg-obsidian-900 border-l border-slate-200 dark:border-white/10 shadow-2xl flex flex-col">
+    <div class="px-5 py-3.5 border-b border-slate-200 dark:border-white/[0.08] flex items-center justify-between gap-2 bg-slate-50 dark:bg-obsidian-950/70">
+      <div class="flex items-center gap-2">
+        <span id="dos-id" class="px-2 py-0.5 rounded-md font-mono text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">EW-201</span>
+        <span id="dos-sev" class="px-2 py-0.5 rounded-md text-[10px] font-bold">Critical</span>
+        <span id="dos-status" class="px-2 py-0.5 rounded-md text-[10px] font-bold">Reported</span>
+      </div>
+      <button onclick="closeDossier()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4">
+      <div class="relative h-56 rounded-2xl overflow-hidden bg-obsidian-950 cursor-pointer group" onclick="openLightboxFromDrawer()">
+        <img id="dos-photo" src="" referrerpolicy="no-referrer" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+        <div class="absolute inset-0 bg-gradient-to-t from-obsidian-950/90 via-transparent to-transparent"></div>
+        <div class="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
+          <div>
+            <span id="dos-category" class="text-[10px] font-mono uppercase tracking-wider text-emerald-300 font-bold"></span>
+            <h3 id="dos-title" class="text-sm font-display font-bold text-white leading-snug"></h3>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-black/60 text-white text-[10px] font-semibold flex items-center gap-1 flex-shrink-0">
+            <i data-lucide="maximize-2" class="w-3 h-3"></i> HD
+          </span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/[0.08]">
+          <span class="block text-[10px] text-slate-400 uppercase font-bold">Locality</span>
+          <span id="dos-locality" class="font-bold text-slate-900 dark:text-white"></span>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/[0.08]">
+          <span class="block text-[10px] text-slate-400 uppercase font-bold">Agency</span>
+          <span id="dos-agency" class="font-bold text-slate-900 dark:text-white truncate block"></span>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/[0.08] col-span-2 sm:col-span-1">
+          <span class="block text-[10px] text-slate-400 uppercase font-bold">Impact Zone</span>
+          <span id="dos-radius" class="font-mono font-bold text-emerald-600 dark:text-emerald-400"></span>
+        </div>
+      </div>
+
+      <p id="dos-desc" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+
+      <!-- Live Funding Progress Card inside Dossier -->
+      <div class="rounded-2xl p-4 border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-cyan-500/5 to-transparent space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-display font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+            <i data-lucide="heart-handshake" class="w-4 h-4"></i> Remediation Funding
+          </span>
+          <span id="dos-fund-pct" class="font-mono font-bold text-emerald-600 dark:text-emerald-400">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-obsidian-950 overflow-hidden">
+          <div id="dos-fund-bar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-full transition-all duration-500" style="width:0%"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px]">
+          <span id="dos-fund-amounts" class="font-mono font-bold text-slate-700 dark:text-slate-200">₹0 / ₹0</span>
+          <button onclick="openFundModal(activeDossierId, 'crowdfund')"
+            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition flex items-center gap-1">
+            <i data-lucide="plus" class="w-3 h-3"></i> Fund / Sponsor
+          </button>
+        </div>
+      </div>
+
+      <!-- Action Bar -->
+      <div class="flex flex-wrap gap-2">
+        <button onclick="toggleVerifyDossier()"
+          class="flex-1 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
+          <span>Verify (<span id="dos-upvotes">0</span>)</span>
+        </button>
+        <button onclick="copyIncidentBrief()"
+          class="py-2 px-3 rounded-xl bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Share
+        </button>
+        <button onclick="flyToActiveDossier()"
+          class="py-2 px-3 rounded-xl bg-slate-100 dark:bg-obsidian-800 hover:bg-slate-200 dark:hover:bg-obsidian-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-500"></i> Map
+        </button>
+      </div>
+
+      <!-- Field Activity Timeline -->
+      <div class="border-t border-slate-200 dark:border-white/[0.08] pt-4 space-y-3">
+        <h4 class="text-xs font-display font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Action &amp; Citizen Audit Timeline</h4>
+        <div id="dos-timeline" class="space-y-2.5"></div>
+        <form onsubmit="postTimelineUpdate(event)" class="flex gap-2 pt-1">
+          <input type="text" id="dos-note-input" placeholder="Post field observation or update..." required
+            class="flex-1 text-xs bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Post</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ======================================================================= -->
+  <!-- SIMULATED INDIAN PAYMENT CHECKOUT MODAL (UPI QR + CARD + NETBANKING)    -->
+  <!-- ======================================================================= -->
+  <div id="fund-modal" onclick="closeFundModal()" class="hidden fixed inset-0 z-[60] bg-obsidian-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-pop bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-emerald-500/25 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
+
+      <!-- Header + Demo Badge -->
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-white/10 pb-3.5">
+        <div class="space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+            <i data-lucide="shield-check" class="w-3 h-3"></i> Interactive Demo Checkout — No Real Money Charged
+          </div>
+          <h3 class="text-base font-display font-extrabold text-slate-900 dark:text-white">EcoWatch Civic Checkout</h3>
+        </div>
+        <button onclick="closeFundModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Checkout Form Container -->
+      <div id="checkout-form-wrap" class="space-y-4">
+        <!-- Mode Switcher: Community Backer vs Corporate CSR -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10">
+          <button type="button" onclick="setFundModalMode('crowdfund')" id="fmode-crowdfund"
+            class="py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i> Community Backer (80G)
+          </button>
+          <button type="button" onclick="setFundModalMode('csr')" id="fmode-csr"
+            class="py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5">
+            <i data-lucide="building-2" class="w-3.5 h-3.5"></i> Corporate CSR (Sec. 135)
+          </button>
+        </div>
+
+        <!-- Ticket Selector -->
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Select Active Hazard</label>
+          <select id="fund-ticket-select" onchange="updateCheckoutQRAndPreview()"
+            class="w-full text-xs font-semibold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white"></select>
+        </div>
+
+        <!-- Amount Chips + Custom Amount -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Contribution Amount (₹)</label>
+            <span id="fund-preview-pct" class="font-mono text-[10px] font-bold text-emerald-500">0% Funded</span>
+          </div>
+          <div id="amount-chips-row" class="grid grid-cols-5 gap-1.5"></div>
+          <input type="number" id="fund-amount-input" value="500" min="50" step="50" oninput="updateCheckoutQRAndPreview()"
+            class="w-full text-sm font-mono font-extrabold bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3.5 py-2 text-emerald-600 dark:text-emerald-400" />
+        </div>
+
+        <!-- Donor / Org Name + Message -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label id="donor-name-label" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Your Name</label>
+            <input type="text" id="fund-donor-name" placeholder="e.g., Ananya Rao"
+              class="w-full text-xs bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
+            <label id="anon-wrap" class="inline-flex items-center gap-1.5 mt-1.5 text-[11px] text-slate-500 cursor-pointer">
+              <input type="checkbox" id="fund-anon" class="rounded accent-emerald-500" /> Contribute Anonymously
+            </label>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Note (Optional)</label>
+            <input type="text" id="fund-donor-msg" placeholder="e.g., For cleaner Basavanagudi!"
+              class="w-full text-xs bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
+          </div>
+        </div>
+
+        <!-- Payment Method Tabs: UPI / Card / NetBanking -->
+        <div class="space-y-3 pt-1">
+          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10">
+            <button type="button" onclick="setPayMethod('upi')" id="pm-upi" class="py-1.5 rounded-lg text-xs font-bold transition">UPI / QR</button>
+            <button type="button" onclick="setPayMethod('card')" id="pm-card" class="py-1.5 rounded-lg text-xs font-bold transition">Card</button>
+            <button type="button" onclick="setPayMethod('netbanking')" id="pm-netbanking" class="py-1.5 rounded-lg text-xs font-bold transition">NetBanking</button>
+          </div>
+
+          <!-- 1. UPI Panel with Live Dynamic QR -->
+          <div id="panel-upi" class="rounded-2xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 p-4 space-y-3">
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+              <div class="bg-white p-2.5 rounded-xl shadow-sm border border-slate-200 flex-shrink-0">
+                <div id="upi-qr-container" class="w-[128px] h-[128px] flex items-center justify-center"></div>
+              </div>
+              <div class="flex-1 space-y-2 text-center sm:text-left w-full">
+                <p class="text-xs font-bold text-slate-900 dark:text-white">Scan with any UPI App</p>
+                <p class="text-[10px] font-mono text-slate-500">UPI ID: <strong class="text-emerald-600 dark:text-emerald-400">ecowatch.blr@okicici</strong></p>
+                <div class="flex flex-wrap justify-center sm:justify-start gap-1.5">
+                  <button type="button" onclick="fillUpiApp('gpay')" class="px-2 py-1 rounded-lg bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/10 text-[10px] font-bold hover:border-emerald-500">GPay</button>
+                  <button type="button" onclick="fillUpiApp('phonepe')" class="px-2 py-1 rounded-lg bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/10 text-[10px] font-bold hover:border-emerald-500">PhonePe</button>
+                  <button type="button" onclick="fillUpiApp('paytm')" class="px-2 py-1 rounded-lg bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/10 text-[10px] font-bold hover:border-emerald-500">Paytm</button>
+                  <button type="button" onclick="fillUpiApp('bhim')" class="px-2 py-1 rounded-lg bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/10 text-[10px] font-bold hover:border-emerald-500">BHIM</button>
+                </div>
+                <input type="text" id="upi-id-input" value="citizen@okaxis" placeholder="Enter your UPI ID (e.g., name@okicici)"
+                  class="w-full text-xs font-mono bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/15 rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-white" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Card Panel -->
+          <div id="panel-card" class="hidden rounded-2xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Debit / Credit Card</span>
+              <button type="button" onclick="fillTestCard()" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold hover:bg-emerald-500/25">Fill Test Card</button>
+            </div>
+            <input type="text" id="card-num" placeholder="Card Number (4111 •••• •••• 1111)" class="w-full text-xs font-mono bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
+            <div class="grid grid-cols-3 gap-2">
+              <input type="text" id="card-exp" placeholder="MM/YY" class="text-xs font-mono bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
+              <input type="password" id="card-cvv" placeholder="CVV" class="text-xs font-mono bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
+              <input type="text" id="card-holder" placeholder="Name on Card" class="text-xs bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/15 rounded-xl px-3 py-2 text-slate-900 dark:text-white" />
+            </div>
+          </div>
+
+          <!-- 3. NetBanking Panel -->
+          <div id="panel-netbanking" class="hidden rounded-2xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/10 p-4 space-y-2.5">
+            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Select Popular Indian Bank</span>
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2" id="bank-tiles">
+              <button type="button" onclick="selectBank('HDFC Bank')" class="bank-tile py-2 rounded-xl text-[11px] font-bold border border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">HDFC</button>
+              <button type="button" onclick="selectBank('SBI')" class="bank-tile py-2 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-white/15 bg-white dark:bg-obsidian-900">SBI</button>
+              <button type="button" onclick="selectBank('ICICI Bank')" class="bank-tile py-2 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-white/15 bg-white dark:bg-obsidian-900">ICICI</button>
+              <button type="button" onclick="selectBank('Axis Bank')" class="bank-tile py-2 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-white/15 bg-white dark:bg-obsidian-900">Axis</button>
+              <button type="button" onclick="selectBank('Kotak Bank')" class="bank-tile py-2 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-white/15 bg-white dark:bg-obsidian-900">Kotak</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pay CTA -->
+        <button type="button" onclick="processSimulatedPayment()" id="btn-pay-now"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-sm font-display font-extrabold shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2">
+          <i data-lucide="lock" class="w-4 h-4"></i>
+          <span id="btn-pay-label">Verify &amp; Pay ₹500</span>
+        </button>
+      </div>
+
+      <!-- Animated Verification State -->
+      <div id="checkout-processing" class="hidden py-10 text-center space-y-3">
+        <div class="w-12 h-12 mx-auto rounded-full border-4 border-emerald-500/25 border-t-emerald-500 animate-spin"></div>
+        <p id="processing-status-text" class="text-sm font-display font-bold text-slate-900 dark:text-white">Authorizing via NPCI UPI Switch...</p>
+        <p class="text-[11px] font-mono text-slate-400">Encrypted 256-bit Demo Civic Escrow</p>
+      </div>
+
+      <!-- Generated Official Receipt / CSR Certificate -->
+      <div id="fund-receipt-box" class="hidden rounded-2xl bg-emerald-500/10 border border-emerald-500/40 p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-display font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Payment Confirmed ✓
+          </span>
+          <div class="flex gap-1.5">
+            <button type="button" onclick="copyFundReceipt()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1">
+              <i data-lucide="copy" class="w-3 h-3"></i> Copy
+            </button>
+            <button type="button" onclick="window.print()" class="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-white/15 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1">
+              <i data-lucide="printer" class="w-3 h-3"></i> Print / PDF
+            </button>
+          </div>
+        </div>
+        <pre id="fund-receipt-text" class="text-[11px] font-mono text-slate-800 dark:text-emerald-100 whitespace-pre-wrap bg-white/90 dark:bg-obsidian-950/90 p-3.5 rounded-xl border border-emerald-500/20"></pre>
+        <button type="button" onclick="closeFundModal()" class="w-full py-2 rounded-xl bg-slate-200 dark:bg-obsidian-800 text-xs font-bold text-slate-800 dark:text-white">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HD Lightbox -->
+  <div id="hd-lightbox" onclick="closeLightbox()" class="hidden fixed inset-0 z-[70] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="relative max-w-4xl w-full space-y-2">
+      <button onclick="closeLightbox()" class="absolute -top-10 right-0 px-3 py-1 rounded-lg bg-white/15 text-white text-xs font-bold hover:bg-white/25">Close ✕</button>
+      <img id="lightbox-img" src="" referrerpolicy="no-referrer" class="w-full max-h-[80vh] object-contain rounded-2xl border border-white/15 bg-black" />
+      <p id="lightbox-caption" class="text-center text-xs text-slate-300 font-medium"></p>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="reset-modal" onclick="closeResetModal()" class="hidden fixed inset-0 z-[60] bg-obsidian-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-pop bg-white dark:bg-obsidian-900 border border-slate-200 dark:border-white/15 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <h3 class="text-sm font-display font-bold text-slate-900 dark:text-white">Reset Demo Dataset?</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        This restores all 18 Bengaluru environmental reports and pre-seeded crowdfund &amp; CSR contributions to their initial state.
+      </p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeResetModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5">Cancel</button>
+        <button onclick="confirmResetDataset()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Reset Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="fixed bottom-4 left-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ======================================================================= -->
+  <!-- MAIN APPLICATION ENGINE                                                 -->
+  <!-- ======================================================================= -->
+  <script>
+    // =========================================================================
+    // 1. 78 BENGALURU LOCALITIES & 18 HD WIKIMEDIA COMMONS SEED HAZARDS
+    // =========================================================================
+    const STORE_REPORTS = 'ecowatch_blr_reports_v9';
+    const STORE_META    = 'ecowatch_blr_meta_v9';
+    const STORE_THEME   = 'ecowatch_blr_theme_v9';
+
+    const STATUS_ORDER = ['Reported', 'Verified', 'In Progress', 'Resolved'];
+
+    const SEVERITY_META = {
+      'Critical': { color: '#F43F5E', pill: 'bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/35' },
+      'High':     { color: '#F59E0B', pill: 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/35' },
+      'Medium':   { color: '#06B6D4', pill: 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/35' },
+      'Low':      { color: '#10B981', pill: 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35' }
+    };
+
+    const STAGE_META = {
+      'Reported':    { step: '01', subtitle: 'Awaiting Triage', icon: 'inbox',          accentRing: 'ring-slate-400/50 border-slate-400',     badgeCls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30',     barCls: 'bg-slate-400',   headerGrad: 'from-slate-500/15 via-slate-500/5 to-transparent border-slate-400/40',     iconBg: 'bg-slate-500/15 text-slate-600 dark:text-slate-300' },
+      'Verified':    { step: '02', subtitle: 'Field Confirmed', icon: 'shield-check',   accentRing: 'ring-cyan-500/50 border-cyan-500',       badgeCls: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/35',         barCls: 'bg-cyan-500',    headerGrad: 'from-cyan-500/15 via-cyan-500/5 to-transparent border-cyan-500/40',         iconBg: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400' },
+      'In Progress': { step: '03', subtitle: 'Crew Dispatched', icon: 'wrench',         accentRing: 'ring-amber-500/50 border-amber-500',     badgeCls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/35',     barCls: 'bg-amber-500',   headerGrad: 'from-amber-500/15 via-amber-500/5 to-transparent border-amber-500/40',      iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
+      'Resolved':    { step: '04', subtitle: 'Verified Closed', icon: 'check-circle-2', accentRing: 'ring-emerald-500/50 border-emerald-500', badgeCls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35', barCls: 'bg-emerald-500', headerGrad: 'from-emerald-500/15 via-emerald-500/5 to-transparent border-emerald-500/40', iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' }
+    };
+
+    const BENGALURU_LOCALITIES = [
+      { name: 'Basavanagudi', zone: 'South', lat: 12.9406, lng: 77.5738, desc: 'Heritage residential & Gandhi Bazaar market belt', pin: true },
+      { name: 'Jayanagar', zone: 'South', lat: 12.9250, lng: 77.5938, desc: 'Planned avenue blocks & urban tree canopy corridor', pin: true },
+      { name: 'Koramangala', zone: 'South', lat: 12.9352, lng: 77.6245, desc: 'Startup hub & stormwater Rajakaluve catchment', pin: true },
+      { name: 'Indiranagar', zone: 'East', lat: 12.9784, lng: 77.6408, desc: 'Dense commercial-residential east Bengaluru ward', pin: true },
+      { name: 'HSR Layout', zone: 'Bommanahalli', lat: 12.9121, lng: 77.6446, desc: 'Sector-grid tech residential layout near Agara Lake', pin: true },
+      { name: 'Whitefield', zone: 'Mahadevapura', lat: 12.9698, lng: 77.7500, desc: 'ITPL tech corridor & high-density construction zone', pin: true },
+      { name: 'Peenya Industrial Area', zone: 'Dasarahalli', lat: 13.0285, lng: 77.5197, desc: 'Largest industrial estate in South Asia (Phases 1–4)', pin: true },
+      { name: 'Bellandur', zone: 'Mahadevapura', lat: 12.9279, lng: 77.6762, desc: 'Bellandur Lake basin & Outer Ring Road corridor', pin: true },
+      { name: 'KR Market', zone: 'West', lat: 12.9634, lng: 77.5762, desc: 'Historic wholesale flower, produce & market hub', pin: true },
+      { name: 'Electronic City', zone: 'Bommanahalli', lat: 12.8452, lng: 77.6602, desc: 'South IT industrial campus & Hosur Road arterial', pin: true },
+      { name: 'Malleshwaram', zone: 'West', lat: 13.0031, lng: 77.5643, desc: 'Sankey Tank neighborhood & heritage streets', pin: true },
+      { name: 'Rajajinagar', zone: 'West', lat: 12.9915, lng: 77.5529, desc: 'Industrial-residential mixed zone in West Bengaluru', pin: true },
+      { name: 'Hebbal', zone: 'Yelahanka', lat: 13.0358, lng: 77.5970, desc: 'Hebbal Lake junction & airport expressway gateway', pin: true },
+      { name: 'Yelahanka', zone: 'Yelahanka', lat: 13.1007, lng: 77.5963, desc: 'North Bengaluru lake cluster & satellite town', pin: true },
+      { name: 'Banashankari', zone: 'South', lat: 12.9255, lng: 77.5468, desc: 'South-west residential belt along Outer Ring Road', pin: true },
+      { name: 'Marathahalli', zone: 'Mahadevapura', lat: 12.9591, lng: 77.6974, desc: 'High-traffic ORR junction & Varthur feeder zone', pin: true },
+      { name: 'Silk Board', zone: 'Bommanahalli', lat: 12.9176, lng: 77.6238, desc: 'Major traffic bottleneck & vehicular PM2.5 hotspot', pin: true },
+      { name: 'MG Road', zone: 'East', lat: 12.9756, lng: 77.6066, desc: 'Central Business District & metro transit spine', pin: true },
+      { name: 'Shivajinagar', zone: 'East', lat: 12.9857, lng: 77.6057, desc: 'Historic central market & bus terminus ward', pin: false },
+      { name: 'BTM Layout', zone: 'South', lat: 12.9166, lng: 77.6101, desc: 'Madiwala Lake residential & transit corridor', pin: false },
+      { name: 'JP Nagar', zone: 'South', lat: 12.9063, lng: 77.5857, desc: 'Sarakki & Puttenahalli lake neighborhood', pin: false },
+      { name: 'Vijayanagar', zone: 'West', lat: 12.9719, lng: 77.5330, desc: 'West Bengaluru residential & metro arterial', pin: false },
+      { name: 'Yeshwanthpur', zone: 'West', lat: 13.0250, lng: 77.5340, desc: 'APMC Yard, railway freight & industrial pocket', pin: true },
+      { name: 'Domlur', zone: 'East', lat: 12.9609, lng: 77.6387, desc: 'Inner Ring Road & Challaghatta valley drain zone', pin: false },
+      { name: 'Sarjapur Road', zone: 'Mahadevapura', lat: 12.9107, lng: 77.6845, desc: 'Rapidly urbanizing IT & residential growth belt', pin: false },
+      { name: 'Varthur', zone: 'Mahadevapura', lat: 12.9406, lng: 77.7460, desc: 'Varthur Lake eastern outflow & peri-urban belt', pin: true },
+      { name: 'KR Puram', zone: 'Mahadevapura', lat: 13.0068, lng: 77.6959, desc: 'Hanging bridge arterial & Vengaiah Lake basin', pin: false },
+      { name: 'RR Nagar', zone: 'RR Nagar', lat: 12.9148, lng: 77.5194, desc: 'Vrishabhavathi valley & southwest green belt', pin: false },
+      { name: 'Kengeri', zone: 'RR Nagar', lat: 12.9077, lng: 77.4820, desc: 'Mysuru Road satellite corridor & Vrishabhavathi drain', pin: false },
+      { name: 'Ulsoor', zone: 'East', lat: 12.9817, lng: 77.6285, desc: 'Halasuru Lake heritage waterfront & cantonment', pin: true },
+      { name: 'Frazer Town', zone: 'East', lat: 12.9977, lng: 77.6147, desc: 'East heritage residential ward & Mosque Road', pin: false },
+      { name: 'RT Nagar', zone: 'East', lat: 13.0213, lng: 77.5969, desc: 'North-central residential belt near Hebbal valley', pin: false },
+      { name: 'Madiwala', zone: 'Bommanahalli', lat: 12.9226, lng: 77.6174, desc: 'Wholesale market & Madiwala Lake catchment', pin: false },
+      { name: 'Bannerghatta Road', zone: 'Bommanahalli', lat: 12.8875, lng: 77.5970, desc: 'South arterial corridor bordering Bannerghatta green belt', pin: false },
+      { name: 'Hulimavu', zone: 'Bommanahalli', lat: 12.8772, lng: 77.6025, desc: 'Hulimavu Lake residential & Bannerghatta link', pin: false },
+      { name: 'Arekere', zone: 'Bommanahalli', lat: 12.8856, lng: 77.6062, desc: 'Arekere Lake neighborhood & south tech corridor', pin: false },
+      { name: 'Begur', zone: 'Bommanahalli', lat: 12.8803, lng: 77.6251, desc: 'Historic Begur Lake & south-east residential belt', pin: false },
+      { name: 'Bommanahalli', zone: 'Bommanahalli', lat: 12.9010, lng: 77.6258, desc: 'Hosur Road industrial-residential junction', pin: false },
+      { name: 'Kudlu Gate', zone: 'Bommanahalli', lat: 12.8902, lng: 77.6410, desc: 'Hosur Road transit node & Kudlu Lake catchment', pin: false },
+      { name: 'Haralur', zone: 'Mahadevapura', lat: 12.9052, lng: 77.6578, desc: 'Haralur Lake & Sarjapur-HSR connector belt', pin: false },
+      { name: 'Kasavanahalli', zone: 'Mahadevapura', lat: 12.9096, lng: 77.6745, desc: 'Kasavanahalli Lake & dense apartment corridor', pin: false },
+      { name: 'Kadubeesanahalli', zone: 'Mahadevapura', lat: 12.9367, lng: 77.6947, desc: 'Outer Ring Road tech park & Bellandur feeder', pin: false },
+      { name: 'Brookefield', zone: 'Mahadevapura', lat: 12.9655, lng: 77.7185, desc: 'ITPL-Kundalahalli residential & commercial cluster', pin: false },
+      { name: 'Kundalahalli', zone: 'Mahadevapura', lat: 12.9665, lng: 77.7115, desc: 'Kundalahalli Lake & Whitefield gateway junction', pin: false },
+      { name: 'Hoodi', zone: 'Mahadevapura', lat: 12.9922, lng: 77.7159, desc: 'Industrial-tech transition hub on Whitefield Metro line', pin: false },
+      { name: 'Mahadevapura', zone: 'Mahadevapura', lat: 12.9912, lng: 77.6880, desc: 'ORR-Whitefield industrial & lake watershed zone', pin: false },
+      { name: 'CV Raman Nagar', zone: 'East', lat: 12.9855, lng: 77.6648, desc: 'DRDO & Bagmane Tech Park residential neighborhood', pin: false },
+      { name: 'Banaswadi', zone: 'East', lat: 13.0125, lng: 77.6512, desc: 'Outer Ring Road east residential & railway corridor', pin: false },
+      { name: 'Kalyan Nagar', zone: 'East', lat: 13.0221, lng: 77.6403, desc: 'HRBR Layout commercial high-street & residential zone', pin: false },
+      { name: 'Kammanahalli', zone: 'East', lat: 13.0159, lng: 77.6379, desc: 'Cosmopolitan north-east retail & dense residential belt', pin: false },
+      { name: 'HBR Layout', zone: 'East', lat: 13.0298, lng: 77.6285, desc: 'Planned north-east BDA layout along ORR', pin: false },
+      { name: 'Nagawara', zone: 'Yelahanka', lat: 13.0422, lng: 77.6136, desc: 'Manyata Tech Park & Nagawara Lake catchment', pin: false },
+      { name: 'Thanisandra', zone: 'Yelahanka', lat: 13.0615, lng: 77.6305, desc: 'North IT growth corridor & rapid construction zone', pin: false },
+      { name: 'Jakkur', zone: 'Yelahanka', lat: 13.0785, lng: 77.6062, desc: 'Jakkur Lake wetland ecosystem & aerodrome belt', pin: false },
+      { name: 'Sahakara Nagar', zone: 'Yelahanka', lat: 13.0623, lng: 77.5871, desc: 'Planned north Bengaluru layout near Hebbal-Yelahanka', pin: false },
+      { name: 'Vidyaranyapura', zone: 'Yelahanka', lat: 13.0772, lng: 77.5594, desc: 'North-west green residential layout near GKVK', pin: false },
+      { name: 'Jalahalli', zone: 'Dasarahalli', lat: 13.0452, lng: 77.5472, desc: 'Green PSU township & Peenya-adjacent residential belt', pin: false },
+      { name: 'Mathikere', zone: 'West', lat: 13.0334, lng: 77.5640, desc: 'North-west university belt near IISc & JP Park', pin: false },
+      { name: 'Sanjaynagar', zone: 'Yelahanka', lat: 13.0352, lng: 77.5772, desc: 'Green residential enclave bordering IISc campus', pin: false },
+      { name: 'Sadashivanagar', zone: 'West', lat: 13.0068, lng: 77.5813, desc: 'Tree-lined heritage avenue enclave near Sankey Tank', pin: false },
+      { name: 'Seshadripuram', zone: 'West', lat: 12.9904, lng: 77.5754, desc: 'Central educational & transit corridor near Mantri Square', pin: false },
+      { name: 'Majestic', zone: 'West', lat: 12.9767, lng: 77.5713, desc: 'Central intermodal bus, rail & metro transit hub', pin: false },
+      { name: 'Chickpet', zone: 'West', lat: 12.9718, lng: 77.5768, desc: 'Centuries-old high-density wholesale textile & trade hub', pin: false },
+      { name: 'Chamrajpet', zone: 'West', lat: 12.9569, lng: 77.5632, desc: 'Historic central-west commercial & residential locality', pin: false },
+      { name: 'Padmanabhanagar', zone: 'South', lat: 12.9181, lng: 77.5577, desc: 'Quiet south-west residential blocks near Banashankari', pin: false },
+      { name: 'Uttarahalli', zone: 'South', lat: 12.9056, lng: 77.5455, desc: 'South-west suburban lake & residential corridor', pin: false },
+      { name: 'Kumaraswamy Layout', zone: 'South', lat: 12.9044, lng: 77.5649, desc: 'South residential layout with educational campuses', pin: false },
+      { name: 'Kanakapura Road', zone: 'South', lat: 12.8752, lng: 77.5476, desc: 'Green Line metro corridor & Thalaghattapura lake belt', pin: false },
+      { name: 'Konanakunte', zone: 'South', lat: 12.8841, lng: 77.5675, desc: 'Konanakunte Cross metro & south residential zone', pin: false },
+      { name: 'Nagarbhavi', zone: 'RR Nagar', lat: 12.9592, lng: 77.5112, desc: 'Outer Ring Road west residential & university belt', pin: false },
+      { name: 'Magadi Road', zone: 'West', lat: 12.9754, lng: 77.5431, desc: 'West arterial corridor & metro transit stretch', pin: false },
+      { name: 'Basaveshwaranagar', zone: 'West', lat: 12.9902, lng: 77.5378, desc: 'Planned west Bengaluru residential & park blocks', pin: false },
+      { name: 'Mahalakshmi Layout', zone: 'West', lat: 13.0112, lng: 77.5449, desc: 'West Bengaluru residential ward near Iskcon hillock', pin: false },
+      { name: 'Wilson Garden', zone: 'South', lat: 12.9482, lng: 77.5968, desc: 'Central-south residential & Lalbagh-adjacent ward', pin: false },
+      { name: 'Shanthinagar', zone: 'East', lat: 12.9569, lng: 77.5995, desc: 'Central institutional, bus depot & residential ward', pin: false },
+      { name: 'Richmond Town', zone: 'East', lat: 12.9650, lng: 77.6020, desc: 'Cantonment heritage neighborhood & tree-lined lanes', pin: false },
+      { name: 'Ejipura', zone: 'South', lat: 12.9435, lng: 77.6225, desc: 'Dense inner-ring residential pocket & flyover corridor', pin: false },
+      { name: 'Benson Town', zone: 'East', lat: 12.9970, lng: 77.6030, desc: 'Quiet cantonment residential ward with mature canopy', pin: false },
+      { name: 'Cox Town', zone: 'East', lat: 12.9942, lng: 77.6215, desc: 'Historic east Bengaluru residential & rail-adjacent ward', pin: false }
+    ];
+
+    const BBMP_ZONES = ['ALL', 'South', 'East', 'West', 'Mahadevapura', 'Bommanahalli', 'Dasarahalli', 'Yelahanka', 'RR Nagar'];
+
+    function fallbackImgUrl(label) {
+      return `https://placehold.co/1280x720/0C1220/10B981?text=${encodeURIComponent(label + ' · EcoWatch Bengaluru')}`;
+    }
+
+    function getSeedReports() {
+      return [
+        {
+          id: 'EW-201', title: 'Overflowing Unsegregated Garbage Blackspot near DVG Road & Bugle Rock',
+          category: 'Solid Waste / Blackspot', severity: 'Critical', status: 'In Progress',
+          locality: 'Basavanagudi', zone: 'South', lat: 12.9412, lng: 77.5729, radius: 450, estBudget: 125000,
+          agency: 'BBMP Solid Waste Mgmt',
+          desc: 'Wet organic market waste and mixed plastics have piled across the footpath near Gandhi Bazaar cross for 72+ hours.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Garbage_in_Bangalore.jpg/1280px-Garbage_in_Bangalore.jpg',
+          upvotes: 34, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 3, 2026 · 08:15 AM',
+          timeline: [{ time: 'Dec 4, 2026 · 10:20 AM', actor: 'BBMP Marshall Ward 154', status: 'In Progress', note: 'Compactor vehicle & 4 Pourakarmika crew dispatched.' }]
+        },
+        {
+          id: 'EW-202', title: 'Garland & Plastic Waste Dumping Behind Gandhi Bazaar Flower Stalls',
+          category: 'Solid Waste / Blackspot', severity: 'High', status: 'Reported',
+          locality: 'Basavanagudi', zone: 'South', lat: 12.9421, lng: 77.5742, radius: 300, estBudget: 65000,
+          agency: 'BBMP Solid Waste Mgmt',
+          desc: 'Decomposing flower waste and plastic crates dumped along the side lane within 180m of DVG Road blackspot.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Garbage_pile_in_Bengaluru.jpg/1280px-Garbage_pile_in_Bengaluru.jpg',
+          upvotes: 11, isDuplicate: true, duplicateOf: 'EW-201', createdAt: 'Dec 4, 2026 · 09:05 AM',
+          timeline: [{ time: 'Dec 4, 2026 · 09:05 AM', actor: 'EcoWatch Duplicate Engine', status: 'Reported', note: 'Auto-flagged 178m from primary ticket EW-201.' }]
+        },
+        {
+          id: 'EW-203', title: 'Heavy Dark Industrial Stack Plumes from Metal Electroplating Units',
+          category: 'Industrial Emissions', severity: 'Critical', status: 'Verified',
+          locality: 'Peenya Industrial Area', zone: 'Dasarahalli', lat: 13.0298, lng: 77.5182, radius: 1200, estBudget: 250000,
+          agency: 'KSPCB Regional Office',
+          desc: 'Pungent acidic exhaust observed venting from low-height chimneys in Peenya Phase 2 affecting neighboring residential blocks.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Peenya_Industrial_Area_Bangalore.jpg/1280px-Peenya_Industrial_Area_Bangalore.jpg',
+          upvotes: 48, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 2, 2026 · 06:45 PM',
+          timeline: [{ time: 'Dec 4, 2026 · 11:00 AM', actor: 'KSPCB Air Quality Squad', status: 'Verified', note: 'PM2.5 spike confirmed at 194 µg/m³.' }]
+        },
+        {
+          id: 'EW-204', title: 'Toxic White Frothing & Untreated Sewage Inflow at Bellandur Lake Weir',
+          category: 'Water & Lake Pollution', severity: 'Critical', status: 'In Progress',
+          locality: 'Bellandur', zone: 'Mahadevapura', lat: 12.9318, lng: 77.6695, radius: 1500, estBudget: 500000,
+          agency: 'BBMP Lakes & BWSSB',
+          desc: 'Dense chemical foam spilling over the Kempapura outlet weir after overnight rain, creating hazardous spray across commuter roads.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Bellandur_lake_froth_from_Kempapura_bridge.jpg/1280px-Bellandur_lake_froth_from_Kempapura_bridge.jpg',
+          upvotes: 76, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 1, 2026 · 07:30 AM',
+          timeline: [{ time: 'Dec 4, 2026 · 08:50 AM', actor: 'ORR Tech Corridor ESG Alliance', status: 'In Progress', note: 'Co-funded ₹5.0L floating aerator & silt-trap sprint.' }]
+        },
+        {
+          id: 'EW-205', title: 'Clogged Market Stormwater Drain & Organic Leachate Stagnation',
+          category: 'Drainage & Rajakaluve', severity: 'High', status: 'Verified',
+          locality: 'KR Market', zone: 'West', lat: 12.9639, lng: 77.5758, radius: 500, estBudget: 95000,
+          agency: 'BBMP SWD & SWM',
+          desc: 'Decomposing vegetable refuse choking primary shoulder drains near the metro entrance, causing ankle-deep greywater pooling.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/KR_Market_Bangalore.jpg/1280px-KR_Market_Bangalore.jpg',
+          upvotes: 29, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 3, 2026 · 11:20 AM',
+          timeline: [{ time: 'Dec 4, 2026 · 09:30 AM', actor: 'BBMP West Zone Engineer', status: 'Verified', note: 'Jetting truck & silt clearance scheduled for night shift.' }]
+        },
+        {
+          id: 'EW-206', title: 'Illegal Construction & Demolition Debris Dumping Along ITPL Main Road',
+          category: 'Construction Dust & Debris', severity: 'High', status: 'Reported',
+          locality: 'Whitefield', zone: 'Mahadevapura', lat: 12.9715, lng: 77.7478, radius: 750, estBudget: 110000,
+          agency: 'BBMP Mahadevapura Zone',
+          desc: 'Uncovered concrete rubble and fine silica dust dumped overnight along the shoulder lane, triggering heavy PM10 clouds.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Construction_waste_Bangalore.jpg/1280px-Construction_waste_Bangalore.jpg',
+          upvotes: 22, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 4, 2026 · 07:50 AM',
+          timeline: [{ time: 'Dec 4, 2026 · 07:50 AM', actor: 'Whitefield Rising Volunteer', status: 'Reported', note: 'Photo evidence logged.' }]
+        },
+        {
+          id: 'EW-207', title: 'Open Rajakaluve Sewage Overflow Behind 4th Block Residential Lane',
+          category: 'Drainage & Rajakaluve', severity: 'High', status: 'In Progress',
+          locality: 'Koramangala', zone: 'South', lat: 12.9361, lng: 77.6262, radius: 600, estBudget: 125000,
+          agency: 'BWSSB & BBMP SWD',
+          desc: 'Silted retaining wall and damaged sanitary line leaking raw sewage into the stormwater channel, emitting foul H2S odor.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/Open_drain_Bangalore.jpg/1280px-Open_drain_Bangalore.jpg',
+          upvotes: 41, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 2, 2026 · 04:10 PM',
+          timeline: [{ time: 'Dec 4, 2026 · 01:10 PM', actor: 'BWSSB Rapid Action Unit', status: 'In Progress', note: 'Excavator desilting active.' }]
+        },
+        {
+          id: 'EW-208', title: 'Late-Evening Dry Leaf & Plastic Waste Burning Near Sector 2 Park',
+          category: 'Open Waste Burning', severity: 'Medium', status: 'Reported',
+          locality: 'HSR Layout', zone: 'Bommanahalli', lat: 12.9108, lng: 77.6465, radius: 400, estBudget: 45000,
+          agency: 'BBMP Marshals & KSPCB',
+          desc: 'Recurring smoldering garbage fires after 8 PM spreading thick acrid smoke into surrounding apartment balconies.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Garbage_burning_in_Bangalore.jpg/1280px-Garbage_burning_in_Bangalore.jpg',
+          upvotes: 19, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 4, 2026 · 08:30 PM',
+          timeline: [{ time: 'Dec 4, 2026 · 08:30 PM', actor: 'HSR Sector 2 Resident', status: 'Reported', note: 'Submitted with smoke plume photo.' }]
+        },
+        {
+          id: 'EW-209', title: 'Extreme Diesel Idling Smog & AQI > 210 Hotspot at Junction Loop',
+          category: 'Air & Vehicular Smog', severity: 'Critical', status: 'Verified',
+          locality: 'Silk Board', zone: 'Bommanahalli', lat: 12.9172, lng: 77.6231, radius: 1000, estBudget: 180000,
+          agency: 'KSPCB & Traffic Police',
+          desc: 'Peak-hour congestion trapping heavy diesel buses under the flyover deck, causing sustained NO2 and PM2.5 elevation.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Silk_Board_junction_traffic.jpg/1280px-Silk_Board_junction_traffic.jpg',
+          upvotes: 63, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 1, 2026 · 09:15 AM',
+          timeline: [{ time: 'Dec 3, 2026 · 05:00 PM', actor: 'KSPCB Mobile Sensor Van', status: 'Verified', note: 'Peak AQI 218 logged; mist-cannon requested.' }]
+        },
+        {
+          id: 'EW-210', title: 'Unauthorized Root Concrete Concretization & Avenue Tree Pruning',
+          category: 'Tree Loss & Canopy', severity: 'Medium', status: 'Resolved',
+          locality: 'Jayanagar', zone: 'South', lat: 12.9268, lng: 77.5921, radius: 250, estBudget: 45000,
+          agency: 'BBMP Forest Cell',
+          desc: 'Rain-tree bases sealed with concrete pavers during footpath work; de-concretized to save 6 mature heritage trees.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0a/Jayanagar_tree_lined_road_Bangalore.jpg/1280px-Jayanagar_tree_lined_road_Bangalore.jpg',
+          upvotes: 52, isDuplicate: false, duplicateOf: null, createdAt: 'Nov 28, 2026 · 10:00 AM',
+          timeline: [{ time: 'Dec 3, 2026 · 04:45 PM', actor: 'BBMP Forest Officer', status: 'Resolved', note: 'Concrete collars removed around all 6 rain-trees.' }]
+        },
+        {
+          id: 'EW-211', title: 'Algal Bloom & Floating Plastic Accumulation Along Western Bund',
+          category: 'Water & Lake Pollution', severity: 'Medium', status: 'Resolved',
+          locality: 'Ulsoor', zone: 'East', lat: 12.9825, lng: 77.6202, radius: 500, estBudget: 75000,
+          agency: 'BBMP Lakes Division',
+          desc: 'Post-festival floral and plastic waste drifted toward the western shore, lowering dissolved oxygen levels.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Ulsoor_Lake_Bangalore.jpg/1280px-Ulsoor_Lake_Bangalore.jpg',
+          upvotes: 38, isDuplicate: false, duplicateOf: null, createdAt: 'Nov 26, 2026 · 08:20 AM',
+          timeline: [{ time: 'Dec 1, 2026 · 03:30 PM', actor: 'BBMP Lake Skimmer Team', status: 'Resolved', note: '1.8 tonnes of floating debris cleared.' }]
+        },
+        {
+          id: 'EW-212', title: 'Mixed Commercial Waste Dumping Near Outer Ring Road Service Lane',
+          category: 'Solid Waste / Blackspot', severity: 'High', status: 'Reported',
+          locality: 'Marathahalli', zone: 'Mahadevapura', lat: 12.9578, lng: 77.6995, radius: 400, estBudget: 80000,
+          agency: 'BBMP Solid Waste Mgmt',
+          desc: 'Late-night dumping of restaurant food waste and thermocol packaging near the bridge underpass.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Garbage_in_Bangalore.jpg/1280px-Garbage_in_Bangalore.jpg',
+          upvotes: 17, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 5, 2026 · 07:10 AM',
+          timeline: [{ time: 'Dec 5, 2026 · 07:10 AM', actor: 'ORR Commuter Watch', status: 'Reported', note: 'Geo-verified morning report submitted.' }]
+        },
+        {
+          id: 'EW-213', title: 'Silt & Sewage Seepage at Hebbal Lake Northern Feeder Channel',
+          category: 'Water & Lake Pollution', severity: 'Critical', status: 'Reported',
+          locality: 'Hebbal', zone: 'Yelahanka', lat: 13.0412, lng: 77.5935, radius: 900, estBudget: 160000,
+          agency: 'BBMP Lakes & BWSSB',
+          desc: 'Untreated greywater bypassing the diversion weir into Hebbal Lake wetland bird habitat.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Hebbal_Lake_Bangalore.jpg/1280px-Hebbal_Lake_Bangalore.jpg',
+          upvotes: 31, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 4, 2026 · 06:15 PM',
+          timeline: [{ time: 'Dec 4, 2026 · 06:15 PM', actor: 'Hebbal Birdwatchers Guild', status: 'Reported', note: 'Water turbidity & odor reported.' }]
+        },
+        {
+          id: 'EW-214', title: 'Shoreline Plastic Litter & Dissolved Oxygen Drop at Sankey Tank',
+          category: 'Water & Lake Pollution', severity: 'Medium', status: 'Verified',
+          locality: 'Malleshwaram', zone: 'West', lat: 13.0108, lng: 77.5735, radius: 500, estBudget: 60000,
+          agency: 'BBMP Lakes & Malleshwaram Ward',
+          desc: 'Stormwater runoff carrying single-use plastics into the southern walking bund near Sadashivanagar.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Sankey_Tank_Bangalore.jpg/1280px-Sankey_Tank_Bangalore.jpg',
+          upvotes: 44, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 3, 2026 · 07:40 AM',
+          timeline: [{ time: 'Dec 4, 2026 · 08:20 AM', actor: 'Sankey Walkers Association', status: 'Verified', note: 'Mesh trash-boom installation proposed.' }]
+        },
+        {
+          id: 'EW-215', title: 'Heavy Vehicular Particulate Smog Under Electronic City Elevated Deck',
+          category: 'Air & Vehicular Smog', severity: 'High', status: 'Verified',
+          locality: 'Electronic City', zone: 'Bommanahalli', lat: 12.8468, lng: 77.6618, radius: 850, estBudget: 120000,
+          agency: 'ELCITA & KSPCB',
+          desc: 'Peak-hour freight & commuter idling elevating PM2.5 readings along the Hosur Road toll plaza.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b5/Electronic_City_Elevated_Expressway_Bangalore.jpg/1280px-Electronic_City_Elevated_Expressway_Bangalore.jpg',
+          upvotes: 28, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 4, 2026 · 02:30 PM',
+          timeline: [{ time: 'Dec 4, 2026 · 04:00 PM', actor: 'ELCITA Green Squad', status: 'Verified', note: 'Air quality sensor calibration complete.' }]
+        },
+        {
+          id: 'EW-216', title: 'APMC Wholesale Organic Waste & Leachate Spill Near Railway Overpass',
+          category: 'Solid Waste / Blackspot', severity: 'High', status: 'In Progress',
+          locality: 'Yeshwanthpur', zone: 'West', lat: 13.0262, lng: 77.5365, radius: 550, estBudget: 95000,
+          agency: 'BBMP West Zone SWM',
+          desc: 'Decomposing produce waste spilling onto the Tumakuru Road service lane during morning market rush.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/Garbage_pile_in_Bengaluru.jpg/1280px-Garbage_pile_in_Bengaluru.jpg',
+          upvotes: 25, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 3, 2026 · 10:15 AM',
+          timeline: [{ time: 'Dec 4, 2026 · 11:30 AM', actor: 'BBMP SWM Squad', status: 'In Progress', note: 'Bio-methanation pickup van deployed.' }]
+        },
+        {
+          id: 'EW-217', title: 'Invasive Water Hyacinth & Foam Spill at Varthur Lake Eastern Outflow',
+          category: 'Water & Lake Pollution', severity: 'Critical', status: 'Reported',
+          locality: 'Varthur', zone: 'Mahadevapura', lat: 12.9418, lng: 77.7425, radius: 1300, estBudget: 250000,
+          agency: 'BBMP Lakes & BWSSB',
+          desc: 'Dense hyacinth mat blocking sunlight and trapping industrial foam along the Varthur Kodi bridge.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Varthur_Lake_Bangalore.jpg/1280px-Varthur_Lake_Bangalore.jpg',
+          upvotes: 55, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 4, 2026 · 05:10 PM',
+          timeline: [{ time: 'Dec 4, 2026 · 05:10 PM', actor: 'Whitefield Lakes Coalition', status: 'Reported', note: 'Drone imagery & water sample logged.' }]
+        },
+        {
+          id: 'EW-218', title: 'Commercial Noise, Diesel Generator Exhaust & Sidewalk Litter on 100ft Rd',
+          category: 'Air & Vehicular Smog', severity: 'Medium', status: 'In Progress',
+          locality: 'Indiranagar', zone: 'East', lat: 12.9762, lng: 77.6412, radius: 450, estBudget: 55000,
+          agency: 'KSPCB & BBMP East',
+          desc: 'Unfiltered backup DG sets and late-night commercial waste bags piling along residential cross-lanes.',
+          photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e1/100_Feet_Road_Indiranagar_Bangalore.jpg/1280px-100_Feet_Road_Indiranagar_Bangalore.jpg',
+          upvotes: 33, isDuplicate: false, duplicateOf: null, createdAt: 'Dec 2, 2026 · 09:00 PM',
+          timeline: [{ time: 'Dec 4, 2026 · 01:00 PM', actor: 'Indiranagar RWA', status: 'In Progress', note: 'Joint KSPCB noise & emission audit underway.' }]
+        }
+      ];
+    }
+
+    function getDefaultContributions() {
+      return [
+        { id: 'TXN-901', ticketId: 'EW-204', donor: 'ORR Tech Corridor ESG Alliance', type: 'csr', amount: 500000, method: 'Sec. 135 CSR · NetBanking', certId: 'ESG-BLR-2026-204', date: 'Dec 4, 2026', msg: 'For Bellandur Lake aeration' },
+        { id: 'TXN-902', ticketId: 'EW-201', donor: 'Basavanagudi Heritage RWA', type: 'csr', amount: 125000, method: 'Sec. 135 CSR · UPI', certId: 'ESG-BLR-2026-201', date: 'Dec 3, 2026', msg: 'Clean Gandhi Bazaar drive' },
+        { id: 'TXN-903', ticketId: 'EW-210', donor: 'Jayanagar Green Canopy Trust', type: 'csr', amount: 45000, method: 'Sec. 135 CSR · Card', certId: 'ESG-BLR-2026-210', date: 'Dec 2, 2026', msg: 'Save Jayanagar rain-trees' },
+        { id: 'TXN-904', ticketId: 'EW-203', donor: 'Rohan Kulkarni', type: 'crowdfund', amount: 2500, method: 'UPI · GPay', certId: '80G-BLR-2026-904', date: 'Dec 4, 2026', msg: 'Clean air for Peenya!' },
+        { id: 'TXN-905', ticketId: 'EW-213', donor: 'Meera & Hebbal Walkers', type: 'crowdfund', amount: 5000, method: 'UPI · PhonePe', certId: '80G-BLR-2026-905', date: 'Dec 5, 2026', msg: 'Protect Hebbal birds' }
+      ];
+    }
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT
+    // =========================================================================
+    let reports = [];
+    let metaState = { mergedCount: 4, upvotedIds: [], contributions: getDefaultContributions() };
+    let isDark = true;
+    let currentTab = 'map';
+    let trackerMode = 'kanban';
+    let fundFilter = 'all';
+    let fundModalMode = 'crowdfund';
+    let activePayMethod = 'upi';
+    let selectedBank = 'HDFC Bank';
+    let activeZone = 'ALL';
+    let mapQuickFilter = 'all';
+    let activeBaseLayer = 'hybrid';
+    let activeLocality = BENGALURU_LOCALITIES[0];
+    let scanRadiusMeters = 2000;
+    let showMapLabels = true;
+    let showMapHalos = true;
+    let activeDossierId = null;
+    let detectedDuplicateId = null;
+    let uploadedPhotoDataUrl = null;
+    let scrollRevealObserver = null;
+
+    let mainMap = null;
+    let baseTileLayers = {};
+    let localityLabelLayer = null;
+    let hazardMarkerLayer = null;
+    let scanCircleLayer = null;
+    let charts = {};
+
+    // =========================================================================
+    // 3. BOOTSTRAP, THEME & SCROLL EFFECTS
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadPersistedState();
+      renderZoneBar();
+      populateReportLocalityDropdown();
+      initBengaluruMap();
+      updateHeaderKPIs();
+      updateLocalityTelemetry();
+      initScrollEffects();
+      switchTab('map');
+      lucide.createIcons();
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#locality-search-input') && !e.target.closest('#locality-autocomplete-menu')) {
+          document.getElementById('locality-autocomplete-menu').classList.add('hidden');
+        }
+      });
+    });
+
+    function initTheme() {
+      const saved = localStorage.getItem(STORE_THEME);
+      isDark = saved ? saved === 'dark' : true;
+      document.documentElement.classList.toggle('dark', isDark);
+      updateThemeIcon();
+    }
+
+    function toggleTheme() {
+      isDark = !isDark;
+      document.documentElement.classList.toggle('dark', isDark);
+      localStorage.setItem(STORE_THEME, isDark ? 'dark' : 'light');
+      updateThemeIcon();
+      if (activeBaseLayer === 'street') setMapBaseLayer('street');
+      if (currentTab === 'analytics') renderCityAnalytics();
+    }
+
+    function updateThemeIcon() {
+      const icon = document.getElementById('theme-icon');
+      if (icon) { icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon'); lucide.createIcons(); }
+    }
+
+    function initScrollEffects() {
+      const progressBar = document.getElementById('scroll-progress-bar');
+      const header = document.getElementById('main-header');
+
+      const onScroll = () => {
+        const scrollTop = window.scrollY || document.documentElement.scrollTop;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+        if (progressBar) progressBar.style.width = `${pct}%`;
+        if (header) header.classList.toggle('header-scrolled', scrollTop > 10);
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+
+      if ('IntersectionObserver' in window) {
+        scrollRevealObserver = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const delay = entry.target.getAttribute('data-reveal-delay') || '0';
+              entry.target.style.transitionDelay = `${delay}ms`;
+              entry.target.classList.add('is-visible');
+              scrollRevealObserver.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.05, rootMargin: '0px 0px -15px 0px' });
+      }
+      observeScrollReveals();
+    }
+
+    function observeScrollReveals() {
+      document.querySelectorAll('.scroll-reveal:not(.is-visible)').forEach((el) => {
+        if (scrollRevealObserver) scrollRevealObserver.observe(el);
+        else el.classList.add('is-visible');
+      });
+    }
+
+    function loadPersistedState() {
+      try {
+        const raw = localStorage.getItem(STORE_REPORTS);
+        reports = raw ? JSON.parse(raw) : getSeedReports();
+        if (!Array.isArray(reports) || !reports.length) reports = getSeedReports();
+      } catch { reports = getSeedReports(); }
+
+      try {
+        const mRaw = localStorage.getItem(STORE_META);
+        if (mRaw) {
+          metaState = Object.assign({ mergedCount: 4, upvotedIds: [], contributions: getDefaultContributions() }, JSON.parse(mRaw));
+          if (!Array.isArray(metaState.contributions)) metaState.contributions = getDefaultContributions();
+        }
+      } catch { metaState = { mergedCount: 4, upvotedIds: [], contributions: getDefaultContributions() }; }
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORE_REPORTS, JSON.stringify(reports));
+        localStorage.setItem(STORE_META, JSON.stringify(metaState));
+      } catch {}
+      updateHeaderKPIs();
+    }
+
+    function getTicketFunding(ticketId) {
+      const r = reports.find(x => x.id === ticketId);
+      const target = r?.estBudget || 95000;
+      const list = (metaState.contributions || []).filter(c => c.ticketId === ticketId);
+      const raised = list.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+      const pct = Math.min(100, Math.round((raised / target) * 100));
+      return { target, raised, pct, count: list.length, isFullyFunded: raised >= target };
+    }
+
+    function updateHeaderKPIs() {
+      const crit = reports.filter(r => r.severity === 'Critical' && r.status !== 'Resolved').length;
+      const active = reports.filter(r => r.status !== 'Resolved').length;
+      const resolved = reports.filter(r => r.status === 'Resolved').length;
+      const totalRaised = (metaState.contributions || []).reduce((s, c) => s + (Number(c.amount) || 0), 0);
+
+      document.getElementById('kpi-critical').textContent = crit;
+      document.getElementById('kpi-active').textContent = active;
+      document.getElementById('kpi-resolved').textContent = resolved;
+      document.getElementById('kpi-raised').textContent = formatINRCompact(totalRaised);
+      document.getElementById('nav-tracker-badge').textContent = active;
+    }
+
+    // =========================================================================
+    // 4. NAVIGATION & RESET
+    // =========================================================================
+    function switchTab(tab) {
+      currentTab = tab;
+      ['map', 'report', 'fund', 'tracker', 'analytics'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const dBtn = document.getElementById(`nav-${t}`);
+        const mBtn = document.getElementById(`mnav-${t}`);
+        const activeDesk = 'nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-white dark:bg-obsidian-800 text-emerald-600 dark:text-emerald-400 shadow-sm';
+        const idleDesk   = 'nav-tab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        const activeMob  = 'mnav-tab flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-emerald-600 text-white shadow-sm';
+        const idleMob    = 'mnav-tab flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-slate-100 dark:bg-obsidian-900 text-slate-600 dark:text-slate-400';
+
+        if (dBtn) dBtn.className = t === tab ? activeDesk : idleDesk;
+        if (mBtn) mBtn.className = t === tab ? activeMob  : idleMob;
+      });
+
+      if (tab === 'map' && mainMap) {
+        setTimeout(() => {
+          const el = document.getElementById('bengaluru-satellite-map');
+          if (el && el.offsetWidth > 0 && el.offsetHeight > 0) mainMap.invalidateSize(false);
+          renderMapHazards();
+        }, 60);
+      } else if (tab === 'report') {
+        checkRealTimeDuplicates();
+      } else if (tab === 'fund') {
+        renderFundHub();
+      } else if (tab === 'tracker') {
+        renderActionTracker();
+      } else if (tab === 'analytics') {
+        renderCityAnalytics();
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(observeScrollReveals, 60);
+      lucide.createIcons();
+    }
+
+    function openResetModal() { document.getElementById('reset-modal').classList.remove('hidden'); }
+    function closeResetModal() { document.getElementById('reset-modal').classList.add('hidden'); }
+    function confirmResetDataset() {
+      reports = getSeedReports();
+      metaState = { mergedCount: 4, upvotedIds: [], contributions: getDefaultContributions() };
+      saveState();
+      closeResetModal();
+      renderMapHazards();
+      updateLocalityTelemetry();
+      if (currentTab === 'tracker') renderActionTracker();
+      if (currentTab === 'fund') renderFundHub();
+      if (currentTab === 'analytics') renderCityAnalytics();
+      showToast('Bengaluru demo dataset restored!', 'success');
+    }
+
+    // =========================================================================
+    // 5. UPGRADED MAP ENGINE (78 LOCALITIES, HYBRID/SATELLITE/STREET, HUD)
+    // =========================================================================
+    function initBengaluruMap() {
+      const mapEl = document.getElementById('bengaluru-satellite-map');
+      if (typeof L === 'undefined' || !mapEl) {
+        document.getElementById('map-offline-fallback').classList.remove('hidden');
+        return;
+      }
+
+      const blrBounds = L.latLngBounds([12.75, 77.35], [13.28, 77.84]);
+      mainMap = L.map('bengaluru-satellite-map', {
+        center: [activeLocality.lat, activeLocality.lng],
+        zoom: 13, minZoom: 11, maxZoom: 18,
+        maxBounds: blrBounds, maxBoundsViscosity: 0.9,
+        zoomControl: false
+      });
+
+      baseTileLayers = {
+        esriImagery: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri', maxZoom: 18 }),
+        esriRoads:   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { opacity: 0.65, maxZoom: 18 }),
+        esriLabels:  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { opacity: 0.75, maxZoom: 18 }),
+        streetLight: L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', maxZoom: 19 }),
+        streetDark:  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', maxZoom: 19 })
+      };
+
+      setMapBaseLayer('hybrid');
+
+      localityLabelLayer = L.layerGroup().addTo(mainMap);
+      hazardMarkerLayer = L.layerGroup().addTo(mainMap);
+
+      renderLocalityLabels();
+      renderMapHazards();
+
+      mainMap.on('click', (e) => {
+        const nearest = getNearestLocality(e.latlng.lat, e.latlng.lng);
+        activeLocality = { name: nearest.name, zone: nearest.zone, lat: e.latlng.lat, lng: e.latlng.lng, desc: `Custom scan near ${nearest.name}` };
+        document.getElementById('map-coord-readout').textContent = `${e.latlng.lat.toFixed(4)}°N, ${e.latlng.lng.toFixed(4)}°E`;
+        updateLocalityTelemetry();
+        renderMapHazards();
+      });
+
+      if ('ResizeObserver' in window) {
+        new ResizeObserver(() => {
+          if (mainMap && mapEl.offsetWidth > 0 && mapEl.offsetHeight > 0) mainMap.invalidateSize(false);
+        }).observe(mapEl);
+      }
+    }
+
+    function setMapBaseLayer(mode) {
+      activeBaseLayer = mode;
+      if (mainMap) {
+        Object.values(baseTileLayers).forEach(l => { if (mainMap.hasLayer(l)) mainMap.removeLayer(l); });
+        if (mode === 'hybrid') {
+          baseTileLayers.esriImagery.addTo(mainMap);
+          baseTileLayers.esriRoads.addTo(mainMap);
+          baseTileLayers.esriLabels.addTo(mainMap);
+        } else if (mode === 'satellite') {
+          baseTileLayers.esriImagery.addTo(mainMap);
+        } else {
+          (isDark ? baseTileLayers.streetDark : baseTileLayers.streetLight).addTo(mainMap);
+        }
+      }
+      ['hybrid', 'satellite', 'street'].forEach(k => {
+        const btn = document.getElementById(`blayer-${k}`);
+        if (btn) btn.className = k === mode
+          ? 'px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500 text-slate-950 transition'
+          : 'px-2.5 py-1 rounded-lg text-[10px] font-bold text-slate-300 hover:text-white transition';
+      });
+    }
+
+    function setMapQuickFilter(f) {
+      mapQuickFilter = f;
+      ['all', 'critical', 'needs_funding', 'resolved'].forEach(k => {
+        const btn = document.getElementById(`mflt-${k}`);
+        if (btn) btn.className = k === f
+          ? 'px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500 text-slate-950 shadow transition'
+          : 'px-2.5 py-1 rounded-lg text-[10px] font-bold bg-obsidian-950/85 text-slate-200 border border-white/15 hover:border-emerald-400 transition';
+      });
+      renderMapHazards();
+    }
+
+    function mapZoomIn() { if (mainMap) mainMap.zoomIn(); }
+    function mapZoomOut() { if (mainMap) mainMap.zoomOut(); }
+    function resetBengaluruView() {
+      activeZone = 'ALL';
+      renderZoneBar();
+      renderLocalityLabels();
+      renderMapHazards();
+      safeFlyTo(12.9716, 77.5946, 12);
+    }
+    function toggleMapFullscreen() {
+      const wrap = document.getElementById('map-wrapper');
+      wrap.classList.toggle('map-fullscreen');
+      setTimeout(() => { if (mainMap) mainMap.invalidateSize(false); }, 120);
+    }
+
+    function safeFlyTo(lat, lng, zoom = 14) {
+      if (!mainMap || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      const mapEl = document.getElementById('bengaluru-satellite-map');
+      if (!mapEl || mapEl.offsetWidth === 0 || mapEl.offsetHeight === 0) return;
+      try { mainMap.invalidateSize(false); mainMap.flyTo([lat, lng], zoom, { duration: 0.75 }); }
+      catch { mainMap.setView([lat, lng], zoom); }
+    }
+
+    function renderLocalityLabels() {
+      if (!localityLabelLayer) return;
+      localityLabelLayer.clearLayers();
+      if (!showMapLabels) return;
+
+      BENGALURU_LOCALITIES.forEach(loc => {
+        if (activeZone !== 'ALL' && loc.zone !== activeZone) return;
+        const isCurrent = activeLocality && activeLocality.name === loc.name;
+        const count = reports.filter(r => r.locality === loc.name && r.status !== 'Resolved').length;
+        if (!loc.pin && !isCurrent && count === 0 && activeZone === 'ALL') return;
+
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="blr-locality-label ${isCurrent ? 'active' : ''}">
+                   <span>${escapeHtml(loc.name)}</span>
+                   ${count > 0 ? `<span style="background:#F43F5E;color:#fff;padding:0 5px;border-radius:99px;font-size:9px;">${count}</span>` : ''}
+                 </div>`,
+          iconSize: [0, 0], iconAnchor: [40, 12]
+        });
+        L.marker([loc.lat, loc.lng], { icon }).addTo(localityLabelLayer).on('click', (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          focusLocality(loc.name);
+        });
+      });
+    }
+
+    function renderMapHazards() {
+      if (!hazardMarkerLayer || !mainMap) return;
+      hazardMarkerLayer.clearLayers();
+      if (scanCircleLayer) { mainMap.removeLayer(scanCircleLayer); scanCircleLayer = null; }
+
+      scanCircleLayer = L.circle([activeLocality.lat, activeLocality.lng], {
+        radius: scanRadiusMeters, color: '#10B981', weight: 2, dashArray: '6 6', fillColor: '#10B981', fillOpacity: 0.08
+      }).addTo(mainMap);
+
+      reports.forEach(r => {
+        if (activeZone !== 'ALL' && r.zone !== activeZone) return;
+        const fund = getTicketFunding(r.id);
+        if (mapQuickFilter === 'critical' && (r.severity !== 'Critical' || r.status === 'Resolved')) return;
+        if (mapQuickFilter === 'needs_funding' && (fund.isFullyFunded || r.status === 'Resolved')) return;
+        if (mapQuickFilter === 'resolved' && r.status !== 'Resolved') return;
+
+        const isResolved = r.status === 'Resolved';
+        const color = isResolved ? '#10B981' : (SEVERITY_META[r.severity]?.color || '#06B6D4');
+
+        if (showMapHalos && !isResolved) {
+          L.circle([r.lat, r.lng], { radius: r.radius || 400, color, weight: 1, fillColor: color, fillOpacity: 0.16 }).addTo(hazardMarkerLayer);
+        }
+
+        const pinIcon = L.divIcon({
+          className: '',
+          html: `<div class="hazard-pin-wrap">${!isResolved ? `<div class="hazard-pin-ring" style="background:${color};"></div>` : ''}<div class="hazard-pin-core" style="background:${color};"></div></div>`,
+          iconSize: [24, 24], iconAnchor: [12, 12]
+        });
+
+        const popupHtml = `
+          <div>
+            <img src="${r.photo}" referrerpolicy="no-referrer" onerror="this.src='${fallbackImgUrl(r.locality)}'" style="width:100%;height:110px;object-fit:cover;display:block;" />
+            <div style="padding:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <span style="font-family:monospace;font-size:10px;font-weight:700;color:#34D399;">${r.id} · ${escapeHtml(r.locality)}</span>
+                <span style="font-size:10px;font-weight:700;color:${color};">${r.severity}</span>
+              </div>
+              <div style="font-size:12px;font-weight:700;line-height:1.3;margin-bottom:6px;">${escapeHtml(r.title)}</div>
+              <div style="font-size:10px;color:#94A3B8;margin-bottom:8px;">Funded: <strong style="color:#10B981;">${fund.pct}%</strong> (${formatINRCompact(fund.raised)})</div>
+              <div style="display:flex;gap:6px;">
+                <button onclick="openDossier('${r.id}')" style="flex:1;padding:6px;border-radius:8px;background:#10B981;color:#070B14;font-weight:700;font-size:11px;border:none;cursor:pointer;">Dossier</button>
+                <button onclick="openFundModal('${r.id}','crowdfund')" style="padding:6px 10px;border-radius:8px;background:#06B6D4;color:#070B14;font-weight:700;font-size:11px;border:none;cursor:pointer;">Fund ₹</button>
+              </div>
+            </div>
+          </div>`;
+        L.marker([r.lat, r.lng], { icon: pinIcon }).addTo(hazardMarkerLayer).bindPopup(popupHtml);
+      });
+    }
+
+    function renderZoneBar() {
+      const bar = document.getElementById('bbmp-zone-bar');
+      const featured = ['Basavanagudi', 'Peenya Industrial Area', 'Bellandur', 'Hebbal', 'Whitefield', 'Koramangala', 'Malleshwaram', 'Indiranagar', 'Electronic City'];
+      const zBtns = BBMP_ZONES.map(z => `
+        <button onclick="selectBBMPZone('${z}')" class="flex-shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+          activeZone === z ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-obsidian-950 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-emerald-500/40'
+        }">${z === 'ALL' ? 'All Bengaluru' : z}</button>`).join('');
+      const lBtns = featured.map(n => `
+        <button onclick="focusLocality('${n}')" class="flex-shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 transition">${n}</button>`).join('');
+      bar.innerHTML = `${zBtns}<span class="text-slate-300 dark:text-white/15 px-1">|</span>${lBtns}`;
+    }
+
+    function selectBBMPZone(zone) {
+      activeZone = zone;
+      renderZoneBar();
+      renderLocalityLabels();
+      renderMapHazards();
+      if (zone === 'ALL') safeFlyTo(12.955, 77.605, 12);
+      else {
+        const match = BENGALURU_LOCALITIES.find(l => l.zone === zone);
+        if (match) focusLocality(match.name);
+      }
+    }
+
+    function focusLocality(name) {
+      const loc = BENGALURU_LOCALITIES.find(l => l.name.toLowerCase() === name.toLowerCase());
+      if (!loc) return;
+      activeLocality = { ...loc };
+      document.getElementById('locality-search-input').value = loc.name;
+      document.getElementById('locality-autocomplete-menu').classList.add('hidden');
+      document.getElementById('map-coord-readout').textContent = `${loc.lat.toFixed(4)}°N, ${loc.lng.toFixed(4)}°E`;
+      document.getElementById('ai-audit-output').classList.add('hidden');
+      safeFlyTo(loc.lat, loc.lng, 14);
+      renderLocalityLabels();
+      renderMapHazards();
+      updateLocalityTelemetry();
+    }
+
+    function onLocalitySearchInput(val) {
+      const menu = document.getElementById('locality-autocomplete-menu');
+      const q = (val || '').trim().toLowerCase();
+      const matches = BENGALURU_LOCALITIES.filter(l => !q || l.name.toLowerCase().includes(q) || l.zone.toLowerCase().includes(q) || l.desc.toLowerCase().includes(q)).slice(0, 14);
+      menu.innerHTML = !matches.length
+        ? `<div class="p-3 text-xs text-slate-400">No Bengaluru ward matched "${escapeHtml(val)}".</div>`
+        : matches.map(l => {
+            const cnt = reports.filter(r => r.locality === l.name && r.status !== 'Resolved').length;
+            return `<button type="button" onclick="focusLocality('${l.name}')" class="w-full text-left px-3.5 py-2.5 hover:bg-emerald-500/10 flex items-center justify-between gap-2 transition">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(l.name)} <span class="text-[10px] font-mono text-emerald-500">· ${l.zone}</span></p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(l.desc)}</p>
+              </div>
+              ${cnt > 0 ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-500 text-[10px] font-mono font-bold flex-shrink-0">${cnt} active</span>` : ''}
+            </button>`;
+          }).join('');
+      menu.classList.remove('hidden');
+    }
+
+    function locateMeBengaluru() {
+      if (!navigator.geolocation) { showToast('Geolocation unavailable — centering on Basavanagudi.', 'info'); focusLocality('Basavanagudi'); return; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          if (latitude < 12.75 || latitude > 13.28 || longitude < 77.35 || longitude > 77.84) {
+            showToast('GPS outside Bengaluru bounds — showing Basavanagudi.', 'info'); focusLocality('Basavanagudi'); return;
+          }
+          const nearest = getNearestLocality(latitude, longitude);
+          activeLocality = { name: nearest.name, zone: nearest.zone, lat: latitude, lng: longitude, desc: `Live GPS lock near ${nearest.name}` };
+          safeFlyTo(latitude, longitude, 15);
+          renderMapHazards();
+          updateLocalityTelemetry();
+          showToast(`GPS locked near ${nearest.name}!`, 'success');
+        },
+        () => { showToast('Location access denied — focused on Basavanagudi.', 'warning'); focusLocality('Basavanagudi'); }
+      );
+    }
+
+    function onRadiusChange(val) {
+      scanRadiusMeters = Number(val) || 2000;
+      const km = (scanRadiusMeters / 1000).toFixed(1) + ' km';
+      document.getElementById('scan-radius-label').textContent = km;
+      document.getElementById('intel-radius-text').textContent = `Within ${km}`;
+      renderMapHazards();
+      updateLocalityTelemetry();
+    }
+
+    function toggleMapLabels() {
+      showMapLabels = !showMapLabels;
+      document.getElementById('btn-layer-labels').className = showMapLabels
+        ? 'px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+        : 'px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-slate-100 dark:bg-obsidian-950 text-slate-500 border-slate-200 dark:border-white/10';
+      renderLocalityLabels();
+    }
+
+    function toggleMapHalos() {
+      showMapHalos = !showMapHalos;
+      document.getElementById('btn-layer-halos').className = showMapHalos
+        ? 'px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35'
+        : 'px-3 py-2 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 bg-slate-100 dark:bg-obsidian-950 text-slate-500 border-slate-200 dark:border-white/10';
+      renderMapHazards();
+    }
+
+    function updateLocalityTelemetry() {
+      const nearby = reports
+        .map(r => ({ ...r, distM: Math.round(haversineMeters(activeLocality.lat, activeLocality.lng, r.lat, r.lng)) }))
+        .filter(r => r.distM <= scanRadiusMeters)
+        .sort((a, b) => a.distM - b.distM);
+
+      const activeNearby = nearby.filter(r => r.status !== 'Resolved');
+      const critCount = activeNearby.filter(r => r.severity === 'Critical').length;
+      const penalty = activeNearby.reduce((acc, r) => acc + (r.severity === 'Critical' ? 24 : r.severity === 'High' ? 14 : 8), 0);
+      const score = Math.max(18, Math.min(96, 94 - penalty));
+
+      document.getElementById('intel-zone-badge').textContent = `BBMP ${activeLocality.zone}`;
+      document.getElementById('intel-locality-name').textContent = activeLocality.name;
+      document.getElementById('intel-locality-desc').textContent = activeLocality.desc;
+      document.getElementById('intel-count-total').textContent = nearby.length;
+      document.getElementById('intel-count-crit').textContent = critCount;
+      document.getElementById('intel-top-risk').textContent = activeNearby.length ? activeNearby[0].category.split(' ')[0] : 'Clean';
+
+      const scoreEl = document.getElementById('intel-eco-score');
+      scoreEl.textContent = score;
+      scoreEl.className = `text-2xl font-mono font-extrabold leading-tight ${score >= 75 ? 'text-emerald-500' : score >= 50 ? 'text-amber-500' : 'text-rose-500'}`;
+
+      const listEl = document.getElementById('intel-hazard-list');
+      listEl.innerHTML = nearby.length === 0
+        ? `<div class="text-center py-8 px-4 space-y-2">
+             <div class="w-10 h-10 mx-auto rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center"><i data-lucide="leaf" class="w-5 h-5"></i></div>
+             <p class="text-xs font-bold text-slate-700 dark:text-slate-200">No active hazards within ${(scanRadiusMeters / 1000).toFixed(1)} km</p>
+             <p class="text-[11px] text-slate-400">Increase scan radius or report a newly spotted issue in ${escapeHtml(activeLocality.name)}.</p>
+           </div>`
+        : nearby.map(r => {
+            const sev = SEVERITY_META[r.severity] || SEVERITY_META.Medium;
+            const fund = getTicketFunding(r.id);
+            return `
+              <div onclick="safeFlyTo(${r.lat},${r.lng},15);openDossier('${r.id}')" class="p-2.5 rounded-xl bg-slate-50 dark:bg-obsidian-950/90 border border-slate-200/80 dark:border-white/[0.08] hover:border-emerald-500/50 cursor-pointer transition flex gap-2.5 items-start">
+                <img src="${r.photo}" referrerpolicy="no-referrer" onerror="this.src='${fallbackImgUrl(r.locality)}'" class="w-14 h-14 rounded-lg object-cover flex-shrink-0 bg-obsidian-900" />
+                <div class="min-w-0 flex-1 space-y-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">${r.id} · ${(r.distM / 1000).toFixed(2)}km</span>
+                    <span class="px-1.5 py-0.2 rounded text-[9px] font-bold ${sev.pill}">${r.severity}</span>
+                  </div>
+                  <p class="text-xs font-bold text-slate-900 dark:text-white leading-snug line-clamp-1">${escapeHtml(r.title)}</p>
+                  <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-obsidian-800 overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-500" style="width:${fund.pct}%"></div>
+                  </div>
+                  <div class="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                    <span>${fund.pct}% funded</span>
+                    <span>${r.status}</span>
+                  </div>
+                </div>
+              </div>`;
+          }).join('');
+      lucide.createIcons();
+    }
+
+    function runAILocalityAudit() {
+      const box = document.getElementById('ai-audit-output');
+      box.classList.remove('hidden');
+      box.innerHTML = `<div class="flex items-center gap-2 text-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span> Analyzing ${escapeHtml(activeLocality.name)} telemetry...</div>`;
+      const nearby = reports.filter(r => haversineMeters(activeLocality.lat, activeLocality.lng, r.lat, r.lng) <= scanRadiusMeters);
+      setTimeout(() => {
+        const crit = nearby.filter(r => r.severity === 'Critical' && r.status !== 'Resolved');
+        const agencies = [...new Set(nearby.map(r => r.agency))].slice(0, 3).join(', ') || 'BBMP Ward Office';
+        box.innerHTML = `
+          <div class="text-[10px] font-mono text-emerald-400 font-bold">SMART LOCALITY AUDIT · ${escapeHtml(activeLocality.name.toUpperCase())}</div>
+          <p>• <strong>Risk Profile:</strong> ${nearby.length} logged hazard(s) within ${(scanRadiusMeters / 1000).toFixed(1)} km (${crit.length} critical).</p>
+          <p>• <strong>Primary Vector:</strong> ${nearby.length ? escapeHtml(nearby[0].category) : 'Low baseline pollution'}.</p>
+          <p>• <strong>Action Plan:</strong> Coordinate with <em>${escapeHtml(agencies)}</em> &amp; mobilize community/CSR funding for rapid cleanup.</p>`;
+      }, 420);
+    }
+
+    // =========================================================================
+    // 6. REPORT ISSUE, AI AUTO-TAGGER & DUPLICATE ENGINE
+    // =========================================================================
+    function populateReportLocalityDropdown() {
+      document.getElementById('rep-locality').innerHTML = BENGALURU_LOCALITIES
+        .map(l => `<option value="${l.name}">${l.name} (BBMP ${l.zone})</option>`).join('');
+      onReportLocalityChange();
+    }
+
+    function onReportLocalityChange() {
+      const name = document.getElementById('rep-locality').value;
+      const loc = BENGALURU_LOCALITIES.find(l => l.name === name) || BENGALURU_LOCALITIES[0];
+      document.getElementById('rep-lat').value = loc.lat;
+      document.getElementById('rep-lng').value = loc.lng;
+      document.getElementById('rep-pin-coords').textContent = `Pinned: ${loc.lat.toFixed(4)}°N, ${loc.lng.toFixed(4)}°E (${loc.name})`;
+      checkRealTimeDuplicates();
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        uploadedPhotoDataUrl = e.target.result;
+        document.getElementById('rep-photo-preview').src = uploadedPhotoDataUrl;
+        document.getElementById('rep-photo-badge').textContent = `Uploaded: ${file.name.slice(0, 22)}`;
+        showToast('Field photo loaded! Click "AI Analyze & Auto-Tag".', 'info');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function loadDemoScenario(key) {
+      const scenarios = {
+        basavanagudi_trash: { locality: 'Basavanagudi', lat: 12.9415, lng: 77.5733, category: 'Solid Waste / Blackspot', title: 'Large unsegregated garbage pile overflowing near Gandhi Bazaar DVG Road', desc: 'Wet market waste, plastic bags and rotting organic trash spilling onto the pavement near DVG Road corner.', severity: 'Critical', radius: 450, agency: 'BBMP Solid Waste Mgmt', photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Garbage_in_Bangalore.jpg/1280px-Garbage_in_Bangalore.jpg' },
+        peenya_factory:     { locality: 'Peenya Industrial Area', lat: 13.0332, lng: 77.5235, category: 'Industrial Emissions', title: 'Dense black factory smoke venting near Peenya 3rd Phase residential edge', desc: 'Continuous chemical exhaust and burning plastic odor drifting toward nearby apartments.', severity: 'Critical', radius: 1100, agency: 'KSPCB Regional Office', photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/Peenya_Industrial_Area_Bangalore.jpg/1280px-Peenya_Industrial_Area_Bangalore.jpg' },
+        bellandur_foam:     { locality: 'Bellandur', lat: 12.9265, lng: 77.6795, category: 'Water & Lake Pollution', title: 'Fresh toxic chemical froth rising along Bellandur south stormwater feeder', desc: 'White detergent foam accumulating after evening showers with strong ammonia odor.', severity: 'Critical', radius: 1400, agency: 'BBMP Lakes & BWSSB', photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Bellandur_lake_froth_from_Kempapura_bridge.jpg/1280px-Bellandur_lake_froth_from_Kempapura_bridge.jpg' },
+        whitefield_debris:  { locality: 'Whitefield', lat: 12.9665, lng: 77.7520, category: 'Construction Dust & Debris', title: 'Unlawful rubble & cement debris dumped on EPIP Zone footpath', desc: 'Heavy dust plumes affecting cyclists and pedestrians near ITPL tech park entrance.', severity: 'High', radius: 600, agency: 'BBMP Mahadevapura Zone', photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Construction_waste_Bangalore.jpg/1280px-Construction_waste_Bangalore.jpg' }
+      };
+      const s = scenarios[key];
+      if (!s) return;
+      uploadedPhotoDataUrl = s.photo;
+      document.getElementById('rep-photo-preview').src = s.photo;
+      document.getElementById('rep-photo-badge').textContent = `Demo · ${s.locality}`;
+      document.getElementById('rep-locality').value = s.locality;
+      document.getElementById('rep-lat').value = s.lat;
+      document.getElementById('rep-lng').value = s.lng;
+      document.getElementById('rep-pin-coords').textContent = `Pinned: ${s.lat.toFixed(4)}°N, ${s.lng.toFixed(4)}°E (${s.locality})`;
+      document.getElementById('rep-category').value = s.category;
+      document.getElementById('rep-title').value = s.title;
+      document.getElementById('rep-desc').value = s.desc;
+      document.getElementById('rep-severity').value = s.severity;
+      document.getElementById('rep-radius').value = s.radius;
+      document.getElementById('rep-agency').value = s.agency;
+      checkRealTimeDuplicates();
+      runAIPhotoAnalysis();
+    }
+
+    function runAIPhotoAnalysis() {
+      const text = `${document.getElementById('rep-title').value} ${document.getElementById('rep-desc').value} ${document.getElementById('rep-category').value}`.toLowerCase();
+      let cat = document.getElementById('rep-category').value, sev = 'Medium', radius = 400, agency = 'BBMP Ward Office';
+
+      if (text.includes('factory') || text.includes('smoke') || text.includes('chemical')) { cat = 'Industrial Emissions'; sev = 'Critical'; radius = 1200; agency = 'KSPCB Regional Office'; }
+      else if (text.includes('lake') || text.includes('foam') || text.includes('froth')) { cat = 'Water & Lake Pollution'; sev = 'Critical'; radius = 1400; agency = 'BBMP Lakes & BWSSB'; }
+      else if (text.includes('trash') || text.includes('garbage') || text.includes('waste')) { cat = 'Solid Waste / Blackspot'; sev = 'Critical'; radius = 450; agency = 'BBMP Solid Waste Mgmt'; }
+      else if (text.includes('drain') || text.includes('sewage')) { cat = 'Drainage & Rajakaluve'; sev = 'High'; radius = 600; agency = 'BWSSB & BBMP SWD'; }
+      else if (text.includes('debris') || text.includes('dust')) { cat = 'Construction Dust & Debris'; sev = 'High'; radius = 650; agency = 'BBMP Engineering & KSPCB'; }
+
+      document.getElementById('rep-category').value = cat;
+      document.getElementById('rep-severity').value = sev;
+      document.getElementById('rep-radius').value = radius;
+      document.getElementById('rep-agency').value = agency;
+      document.getElementById('ai-tagger-result').innerHTML = `
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">AUTO-TAGGED · 94% CONFIDENCE</span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${SEVERITY_META[sev].pill}">${sev}</span>
+        </div>
+        <p><strong>Detected Vector:</strong> ${escapeHtml(cat)}</p>
+        <p><strong>Impact Radius:</strong> ${radius}m · <strong>Routed To:</strong> ${escapeHtml(agency)}</p>`;
+      checkRealTimeDuplicates();
+      showToast(`AI Auto-Tagged as ${sev} · ${cat}`, 'success');
+    }
+
+    function checkRealTimeDuplicates() {
+      const lat = Number(document.getElementById('rep-lat').value);
+      const lng = Number(document.getElementById('rep-lng').value);
+      const cat = document.getElementById('rep-category').value;
+      const text = `${document.getElementById('rep-title').value} ${document.getElementById('rep-desc').value}`;
+
+      let bestMatch = null, bestDist = Infinity;
+      reports.forEach(r => {
+        if (r.status === 'Resolved') return;
+        const d = haversineMeters(lat, lng, r.lat, r.lng);
+        const sim = jaccardSim(text, `${r.title} ${r.desc}`);
+        if (d <= 450 && (r.category === cat || sim >= 0.22) && d < bestDist) {
+          bestDist = d;
+          bestMatch = { report: r, dist: Math.round(d), sim: Math.round(Math.max(sim, 0.72) * 100) };
+        }
+      });
+
+      const badge = document.getElementById('dup-status-badge');
+      const body = document.getElementById('dup-alert-body');
+      const actions = document.getElementById('dup-match-actions');
+      if (bestMatch) {
+        detectedDuplicateId = bestMatch.report.id;
+        badge.textContent = 'DUPLICATE DETECTED';
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500 text-slate-950';
+        body.innerHTML = `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 space-y-1">
+          <p class="font-bold">Matches ${bestMatch.report.id} (${bestMatch.dist}m away · ${bestMatch.sim}% match)</p>
+          <p class="text-[11px]">"${escapeHtml(bestMatch.report.title)}"</p>
+        </div>`;
+        actions.classList.remove('hidden');
+      } else {
+        detectedDuplicateId = null;
+        badge.textContent = 'CLEAR';
+        badge.className = 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+        body.textContent = 'No duplicate hazards detected within 450m of this pin.';
+        actions.classList.add('hidden');
+      }
+    }
+
+    function mergeIntoExistingDuplicate() {
+      const target = reports.find(r => r.id === detectedDuplicateId);
+      if (!target) return;
+      target.upvotes += 1;
+      metaState.mergedCount = (metaState.mergedCount || 0) + 1;
+      target.timeline.unshift({ time: nowStamp(), actor: 'Duplicate Engine · Citizen Merge', status: target.status, note: 'Merged duplicate report (+1 verification, ₹28,500 dispatch saved).' });
+      saveState();
+      renderMapHazards();
+      showToast(`Merged into ${target.id}! Saved ₹28,500 dispatch cost.`, 'success');
+      switchTab('map');
+      focusLocality(target.locality);
+      openDossier(target.id);
+    }
+
+    function submitNewReport(e) {
+      e.preventDefault();
+      const locName = document.getElementById('rep-locality').value;
+      const locObj = BENGALURU_LOCALITIES.find(l => l.name === locName) || BENGALURU_LOCALITIES[0];
+      const nextNum = Math.max(220, ...reports.map(r => parseInt(r.id.replace('EW-', ''), 10) || 200)) + 1;
+      const newId = `EW-${nextNum}`;
+      const sev = document.getElementById('rep-severity').value;
+      const budgetMap = { Critical: 150000, High: 95000, Medium: 55000, Low: 35000 };
+
+      reports.unshift({
+        id: newId, title: document.getElementById('rep-title').value.trim(),
+        category: document.getElementById('rep-category').value, severity: sev, status: 'Reported',
+        locality: locObj.name, zone: locObj.zone,
+        lat: Number(document.getElementById('rep-lat').value) || locObj.lat,
+        lng: Number(document.getElementById('rep-lng').value) || locObj.lng,
+        radius: Number(document.getElementById('rep-radius').value) || 400,
+        estBudget: budgetMap[sev] || 75000,
+        agency: document.getElementById('rep-agency').value.trim() || 'BBMP Ward Office',
+        desc: document.getElementById('rep-desc').value.trim(),
+        photo: uploadedPhotoDataUrl || fallbackImgUrl(locObj.name),
+        upvotes: 1, isDuplicate: !!detectedDuplicateId, duplicateOf: detectedDuplicateId || null,
+        createdAt: nowStamp(),
+        timeline: [{ time: nowStamp(), actor: 'Citizen Reporter', status: 'Reported', note: 'Geo-verified environmental hazard report created.' }]
+      });
+      saveState();
+      document.getElementById('report-form').reset();
+      populateReportLocalityDropdown();
+      showToast(`Ticket ${newId} created for ${locObj.name}!`, 'success');
+      switchTab('tracker');
+    }
+
+    // =========================================================================
+    // 7. SIMULATED INDIAN PAYMENT CHECKOUT (UPI QR + CARD + NETBANKING)
+    // =========================================================================
+    function setFundFilter(f) {
+      fundFilter = f;
+      ['all', 'needs', 'funded'].forEach(k => {
+        document.getElementById(`fund-flt-${k}`).className = k === f
+          ? 'px-3 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white'
+          : 'px-3 py-1 rounded-lg text-[11px] font-bold bg-slate-200 dark:bg-obsidian-800 text-slate-600 dark:text-slate-300';
+      });
+      renderFundHub();
+    }
+
+    function renderFundHub() {
+      const contribs = metaState.contributions || [];
+      const totalRaised = contribs.reduce((s, c) => s + (Number(c.amount) || 0), 0);
+      const communityDonors = contribs.filter(c => c.type === 'crowdfund').length;
+      const csrPartners = contribs.filter(c => c.type === 'csr').length;
+      const fullyFundedCount = reports.filter(r => getTicketFunding(r.id).isFullyFunded).length;
+      const savings = (reports.filter(r => r.isDuplicate).length + (metaState.mergedCount || 0)) * 28500;
+
+      document.getElementById('fund-kpi-total').textContent = formatINRCompact(totalRaised);
+      document.getElementById('fund-kpi-donors').textContent = communityDonors;
+      document.getElementById('fund-kpi-csr').textContent = csrPartners;
+      document.getElementById('fund-kpi-full').textContent = fullyFundedCount;
+      document.getElementById('fund-kpi-savings').textContent = formatINRCompact(savings);
+
+      const list = reports.filter(r => {
+        const f = getTicketFunding(r.id);
+        if (fundFilter === 'needs') return !f.isFullyFunded && r.status !== 'Resolved';
+        if (fundFilter === 'funded') return f.isFullyFunded;
+        return true;
+      });
+
+      document.getElementById('fund-campaigns-grid').innerHTML = list.map(r => {
+        const f = getTicketFunding(r.id);
+        const sev = SEVERITY_META[r.severity] || SEVERITY_META.Medium;
+        return `
+          <div class="hover-lift bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] overflow-hidden shadow-sm flex flex-col">
+            <div class="relative h-36 cursor-pointer" onclick="openDossier('${r.id}')">
+              <img src="${r.photo}" referrerpolicy="no-referrer" onerror="this.src='${fallbackImgUrl(r.locality)}'" class="w-full h-full object-cover" />
+              <div class="absolute inset-0 bg-gradient-to-t from-obsidian-950/90 via-transparent to-transparent"></div>
+              <div class="absolute top-2.5 left-2.5 right-2.5 flex justify-between items-center">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-obsidian-950/85 ${sev.pill}">${r.severity}</span>
+                ${f.isFullyFunded ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500 text-slate-950">100% Funded</span>` : ''}
+              </div>
+              <span class="absolute bottom-2 left-3 font-mono text-[11px] font-bold text-emerald-300">${r.id} · ${escapeHtml(r.locality)}</span>
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
+              <div>
+                <h4 onclick="openDossier('${r.id}')" class="text-xs font-display font-bold text-slate-900 dark:text-white line-clamp-2 cursor-pointer hover:text-emerald-500">${escapeHtml(r.title)}</h4>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${escapeHtml(r.agency)}</p>
+              </div>
+              <div class="space-y-1.5">
+                <div class="flex justify-between text-xs font-mono">
+                  <span class="font-bold text-emerald-600 dark:text-emerald-400">${formatINRCompact(f.raised)}</span>
+                  <span class="text-slate-400">of ${formatINRCompact(f.target)} (${f.pct}%)</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-obsidian-950 overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-full transition-all duration-700" style="width:${f.pct}%"></div>
+                </div>
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button onclick="openFundModal('${r.id}', 'crowdfund')" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Fund via UPI</button>
+                <button onclick="openFundModal('${r.id}', 'csr')" class="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 text-xs font-bold transition">CSR Sponsor</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('fund-contributors-feed').innerHTML = contribs.map(c => {
+        const isCSR = c.type === 'csr';
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200/80 dark:border-white/[0.06] flex items-start justify-between gap-2.5">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ${isCSR ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'}">${isCSR ? 'CSR' : '80G'}</span>
+                <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${escapeHtml(c.donor)}</span>
+              </div>
+              <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Backed <strong class="text-emerald-500">${c.ticketId}</strong> · ${escapeHtml(c.method)}</p>
+              ${c.msg ? `<p class="text-[10px] italic text-slate-400 truncate">"${escapeHtml(c.msg)}"</p>` : ''}
+            </div>
+            <span class="font-mono text-xs font-extrabold text-emerald-600 dark:text-emerald-400 flex-shrink-0">+${formatINRCompact(c.amount)}</span>
+          </div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function openFundModal(ticketId, mode = 'crowdfund') {
+      const sel = document.getElementById('fund-ticket-select');
+      const eligible = reports.filter(r => r.status !== 'Resolved');
+      const list = eligible.length ? eligible : reports;
+      sel.innerHTML = list.map(r => `<option value="${r.id}">${r.id} · ${escapeHtml(r.locality)} — ${escapeHtml(r.title.slice(0, 44))}...</option>`).join('');
+      if (ticketId && list.some(r => r.id === ticketId)) sel.value = ticketId;
+
+      document.getElementById('checkout-form-wrap').classList.remove('hidden');
+      document.getElementById('checkout-processing').classList.add('hidden');
+      document.getElementById('fund-receipt-box').classList.add('hidden');
+      setFundModalMode(mode);
+      setPayMethod('upi');
+      document.getElementById('fund-modal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeFundModal() { document.getElementById('fund-modal').classList.add('hidden'); }
+
+    function setFundModalMode(mode) {
+      fundModalMode = mode;
+      const active = 'py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 bg-emerald-600 text-white shadow-sm';
+      const idle   = 'py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-400';
+      document.getElementById('fmode-crowdfund').className = mode === 'crowdfund' ? active : idle;
+      document.getElementById('fmode-csr').className       = mode === 'csr'       ? active : idle;
+
+      const chips = mode === 'crowdfund' ? [250, 500, 1000, 2500, 5000] : [45000, 125000, 250000, 500000];
+      const defaultAmt = mode === 'crowdfund' ? 500 : 125000;
+      document.getElementById('fund-amount-input').value = defaultAmt;
+      document.getElementById('donor-name-label').textContent = mode === 'crowdfund' ? 'Your Name' : 'Organization / RWA Name *';
+      document.getElementById('fund-donor-name').placeholder = mode === 'crowdfund' ? 'e.g., Ananya Rao' : 'e.g., Infosys Foundation / ORR Tech Park';
+      document.getElementById('anon-wrap').classList.toggle('hidden', mode !== 'crowdfund');
+
+      const row = document.getElementById('amount-chips-row');
+      row.className = mode === 'crowdfund' ? 'grid grid-cols-5 gap-1.5' : 'grid grid-cols-4 gap-1.5';
+      row.innerHTML = chips.map(v => `
+        <button type="button" onclick="selectAmountChip(${v})"
+          class="amt-chip py-2 rounded-xl text-[11px] font-mono font-bold border transition ${v === defaultAmt ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'border-slate-200 dark:border-white/15 hover:border-emerald-500'}">
+          ${formatINRCompact(v)}
+        </button>`).join('');
+
+      updateCheckoutQRAndPreview();
+    }
+
+    function selectAmountChip(amt) {
+      document.getElementById('fund-amount-input').value = amt;
+      document.querySelectorAll('.amt-chip').forEach(btn => {
+        const match = btn.textContent.trim() === formatINRCompact(amt);
+        btn.className = match
+          ? 'amt-chip py-2 rounded-xl text-[11px] font-mono font-bold border transition border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+          : 'amt-chip py-2 rounded-xl text-[11px] font-mono font-bold border transition border-slate-200 dark:border-white/15 hover:border-emerald-500';
+      });
+      updateCheckoutQRAndPreview();
+    }
+
+    function setPayMethod(m) {
+      activePayMethod = m;
+      ['upi', 'card', 'netbanking'].forEach(k => {
+        document.getElementById(`pm-${k}`).className = k === m
+          ? 'py-1.5 rounded-lg text-xs font-bold transition bg-emerald-600 text-white shadow-sm'
+          : 'py-1.5 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400';
+        document.getElementById(`panel-${k}`).classList.toggle('hidden', k !== m);
+      });
+      updateCheckoutQRAndPreview();
+    }
+
+    function fillUpiApp(app) {
+      const map = { gpay: 'citizen@okicici', phonepe: 'citizen@ybl', paytm: 'citizen@paytm', bhim: 'citizen@upi' };
+      document.getElementById('upi-id-input').value = map[app] || 'citizen@okaxis';
+    }
+
+    function fillTestCard() {
+      document.getElementById('card-num').value = '4111 1111 1111 4242';
+      document.getElementById('card-exp').value = '12/29';
+      document.getElementById('card-cvv').value = '424';
+      document.getElementById('card-holder').value = document.getElementById('fund-donor-name').value.trim() || 'ANANYA RAO';
+    }
+
+    function selectBank(bank) {
+      selectedBank = bank;
+      document.querySelectorAll('.bank-tile').forEach(b => {
+        const isSel = bank.toLowerCase().includes(b.textContent.trim().toLowerCase());
+        b.className = isSel
+          ? 'bank-tile py-2 rounded-xl text-[11px] font-bold border border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+          : 'bank-tile py-2 rounded-xl text-[11px] font-bold border border-slate-200 dark:border-white/15 bg-white dark:bg-obsidian-900';
+      });
+    }
+
+    function updateCheckoutQRAndPreview() {
+      const ticketId = document.getElementById('fund-ticket-select').value;
+      const amt = Math.max(50, Number(document.getElementById('fund-amount-input').value) || 500);
+      const f = getTicketFunding(ticketId);
+      const newPct = Math.min(100, Math.round(((f.raised + amt) / f.target) * 100));
+
+      document.getElementById('fund-preview-pct').textContent = `${f.pct}% → ${newPct}% Funded`;
+      document.getElementById('btn-pay-label').textContent = `Verify & Pay ₹${amt.toLocaleString('en-IN')}`;
+
+      const qrBox = document.getElementById('upi-qr-container');
+      if (qrBox && typeof QRCode !== 'undefined') {
+        qrBox.innerHTML = '';
+        const upiUri = `upi://pay?pa=ecowatch.blr@okicici&pn=EcoWatch%20Bengaluru&am=${amt}&cu=INR&tn=${encodeURIComponent(ticketId)}`;
+        new QRCode(qrBox, { text: upiUri, width: 120, height: 120, colorDark: '#070B14', colorLight: '#FFFFFF' });
+      }
+    }
+
+    function processSimulatedPayment() {
+      const ticketId = document.getElementById('fund-ticket-select').value;
+      const r = reports.find(x => x.id === ticketId);
+      if (!r) return;
+
+      const isAnon = fundModalMode === 'crowdfund' && document.getElementById('fund-anon').checked;
+      const rawName = document.getElementById('fund-donor-name').value.trim();
+      if (fundModalMode === 'csr' && !rawName) {
+        showToast('Please enter your Organization / RWA name for CSR.', 'warning');
+        return;
+      }
+
+      const donor = isAnon ? 'Anonymous Bengaluru Citizen' : (rawName || 'Bengaluru Citizen');
+      const msg = document.getElementById('fund-donor-msg').value.trim();
+      const amount = Math.max(50, Number(document.getElementById('fund-amount-input').value) || 500);
+      const methodLabel = activePayMethod === 'upi'
+        ? `UPI (${document.getElementById('upi-id-input').value.trim() || 'QR'})`
+        : activePayMethod === 'card' ? 'Debit / Credit Card' : `NetBanking · ${selectedBank}`;
+
+      // Run 1.5s animated verification sequence
+      document.getElementById('checkout-form-wrap').classList.add('hidden');
+      document.getElementById('checkout-processing').classList.remove('hidden');
+      document.getElementById('processing-status-text').textContent = activePayMethod === 'upi'
+        ? 'Authorizing via NPCI UPI Switch...'
+        : activePayMethod === 'card' ? 'Verifying 3D-Secure Card Token...' : `Connecting to ${selectedBank} Gateway...`;
+
+      setTimeout(() => {
+        document.getElementById('processing-status-text').textContent = 'Payment Confirmed ✓ Generating Civic Receipt...';
+      }, 900);
+
+      setTimeout(() => {
+        const dateStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        const rand = Math.floor(1000 + Math.random() * 8999);
+        const certId = fundModalMode === 'csr' ? `ESG-BLR-2026-${rand}` : `80G-BLR-2026-${rand}`;
+
+        metaState.contributions.unshift({ id: `TXN-${Date.now()}`, ticketId: r.id, donor, type: fundModalMode, amount, method: methodLabel, certId, date: dateStr, msg });
+        if (r.status === 'Reported') r.status = 'Verified';
+        r.timeline.unshift({
+          time: nowStamp(),
+          actor: `${fundModalMode === 'csr' ? 'CSR Sponsor' : 'Community Backer'} · ${donor}`,
+          status: r.status,
+          note: `Funded ₹${amount.toLocaleString('en-IN')} via ${methodLabel} (Receipt: ${certId}).${msg ? ' "' + msg + '"' : ''}`
+        });
+
+        saveState();
+        if (currentTab === 'fund') renderFundHub();
+        if (currentTab === 'tracker') renderActionTracker();
+        renderMapHazards();
+        updateLocalityTelemetry();
+        if (activeDossierId === r.id) openDossier(r.id);
+
+        document.getElementById('checkout-processing').classList.add('hidden');
+        document.getElementById('fund-receipt-text').textContent = [
+          `ECOWATCH BENGALURU · ${fundModalMode === 'csr' ? 'SECTION 135 CSR IMPACT CERTIFICATE' : '80G CIVIC CONTRIBUTION RECEIPT'}`,
+          `Receipt ID   : ${certId}`,
+          `Date         : ${dateStr}`,
+          `Contributor  : ${donor}`,
+          `Hazard       : ${r.id} — ${r.locality} (BBMP ${r.zone})`,
+          `Amount Paid  : ₹${amount.toLocaleString('en-IN')} (${methodLabel})`,
+          `Civic Agency : ${r.agency}`,
+          `Status       : Verified & Fast-Tracked (Demo Checkout)`
+        ].join('\n');
+        document.getElementById('fund-receipt-box').classList.remove('hidden');
+        lucide.createIcons();
+        showToast(`Payment Confirmed! ₹${amount.toLocaleString('en-IN')} logged for ${r.id}.`, 'success');
+      }, 1500);
+    }
+
+    function copyFundReceipt() {
+      const txt = (document.getElementById('fund-receipt-text')?.textContent || '').trim();
+      if (txt) copyToClipboard(txt, 'Copied Civic Impact Receipt to clipboard!');
+    }
+
+    // =========================================================================
+    // 8. ACTION TRACKER (4-STAGE PIPELINE, KANBAN & TABLE)
+    // =========================================================================
+    function selectStageFromPipeline(stage) {
+      const sel = document.getElementById('tracker-status');
+      sel.value = (sel.value === stage && stage !== 'ALL') ? 'ALL' : stage;
+      renderActionTracker();
+    }
+
+    function setTrackerMode(mode) { trackerMode = mode; renderActionTracker(); }
+
+    function renderActionTracker() {
+      const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 bg-emerald-600 text-white shadow-sm';
+      const idleCls   = 'px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-400';
+      document.getElementById('btn-mode-kanban').className = trackerMode === 'kanban' ? activeCls : idleCls;
+      document.getElementById('btn-mode-table').className  = trackerMode === 'table'  ? activeCls : idleCls;
+      document.getElementById('tracker-kanban-view').classList.toggle('hidden', trackerMode !== 'kanban');
+      document.getElementById('tracker-table-view').classList.toggle('hidden', trackerMode !== 'table');
+
+      const search  = (document.getElementById('tracker-search').value || '').toLowerCase();
+      const cat     = document.getElementById('tracker-cat').value;
+      const sev     = document.getElementById('tracker-sev').value;
+      const status  = document.getElementById('tracker-status').value;
+      const csrOnly = document.getElementById('tracker-csr-only').checked;
+
+      const base = reports.filter(r => {
+        const fund = getTicketFunding(r.id);
+        if (cat !== 'ALL' && r.category !== cat) return false;
+        if (sev !== 'ALL' && r.severity !== sev) return false;
+        if (csrOnly && fund.raised <= 0) return false;
+        if (search && !`${r.id} ${r.title} ${r.locality} ${r.agency}`.toLowerCase().includes(search)) return false;
+        return true;
+      });
+
+      document.getElementById('btn-clear-stage-focus').classList.toggle('hidden', status === 'ALL');
+      const total = base.length || 1;
+      document.getElementById('tracker-stage-pipeline').innerHTML = STATUS_ORDER.map(stage => {
+        const meta = STAGE_META[stage];
+        const items = base.filter(r => r.status === stage);
+        const pct = Math.round((items.length / total) * 100);
+        const isSel = status === stage;
+        return `
+          <button type="button" onclick="selectStageFromPipeline('${stage}')"
+            class="hover-lift text-left w-full rounded-2xl p-4 bg-white dark:bg-obsidian-850 border ${isSel ? `ring-2 ${meta.accentRing} shadow-lg` : 'border-slate-200 dark:border-white/[0.08] shadow-sm'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl ${meta.iconBg} flex items-center justify-center"><i data-lucide="${meta.icon}" class="w-4 h-4"></i></div>
+                <div>
+                  <span class="font-mono text-[10px] font-bold text-slate-400">${meta.step}</span>
+                  <h3 class="text-sm font-display font-bold text-slate-900 dark:text-white leading-tight">${stage}</h3>
+                </div>
+              </div>
+              <span class="text-2xl font-mono font-bold text-slate-900 dark:text-white">${items.length}</span>
+            </div>
+            <div class="mt-3 w-full h-1.5 rounded-full bg-slate-100 dark:bg-obsidian-950 overflow-hidden">
+              <div class="h-full ${meta.barCls} rounded-full transition-all duration-500" style="width:${Math.max(pct, items.length ? 8 : 0)}%"></div>
+            </div>
+          </button>`;
+      }).join('');
+
+      const filtered = status === 'ALL' ? base : base.filter(r => r.status === status);
+      if (trackerMode === 'kanban') renderKanban(filtered, status);
+      else renderTrackerTable(filtered);
+      lucide.createIcons();
+    }
+
+    function renderKanban(list, selectedStage) {
+      const container = document.getElementById('tracker-kanban-view');
+      const stages = selectedStage !== 'ALL' ? [selectedStage] : STATUS_ORDER;
+      container.className = stages.length === 1 ? 'grid grid-cols-1 max-w-3xl mx-auto gap-4' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start';
+
+      container.innerHTML = stages.map(stage => {
+        const meta = STAGE_META[stage];
+        const items = list.filter(r => r.status === stage);
+        return `
+          <div class="bg-white dark:bg-obsidian-850 rounded-2xl border border-slate-200 dark:border-white/[0.08] overflow-hidden shadow-sm">
+            <div class="bg-gradient-to-r ${meta.headerGrad} border-b p-3.5 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg ${meta.iconBg} flex items-center justify-center"><i data-lucide="${meta.icon}" class="w-3.5 h-3.5"></i></div>
+                <h3 class="text-xs font-display font-bold uppercase tracking-wider text-slate-900 dark:text-white">${stage}</h3>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg font-mono text-[11px] font-bold ${meta.badgeCls}">${items.length}</span>
+            </div>
+            <div class="p-3 space-y-3 max-h-[620px] overflow-y-auto custom-scrollbar">
+              ${!items.length ? `<div class="text-center py-8 text-[11px] text-slate-400 border border-dashed border-slate-200 dark:border-white/10 rounded-xl">No tickets in ${stage}</div>`
+              : items.map(r => {
+                const sev = SEVERITY_META[r.severity] || SEVERITY_META.Medium;
+                const fund = getTicketFunding(r.id);
+                return `
+                  <article class="hover-lift bg-slate-50 dark:bg-obsidian-950 rounded-xl border border-slate-200 dark:border-white/[0.08] overflow-hidden">
+                    <div class="relative h-28 cursor-pointer overflow-hidden" onclick="openDossier('${r.id}')">
+                      <img src="${r.photo}" referrerpolicy="no-referrer" onerror="this.src='${fallbackImgUrl(r.locality)}'" class="w-full h-full object-cover" />
+                      <div class="absolute inset-0 bg-gradient-to-t from-obsidian-950/90 via-transparent to-transparent"></div>
+                      <span class="absolute top-2 left-2 px-1.5 py-0.5 rounded text-[9px] font-bold bg-obsidian-950/85 ${sev.pill}">${r.severity}</span>
+                      ${fund.isFullyFunded ? `<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500 text-slate-950">100% FUNDED</span>` : ''}
+                      <span class="absolute bottom-1.5 left-2 font-mono text-[10px] font-bold text-white">${r.id} · ${escapeHtml(r.locality)}</span>
+                    </div>
+                    <div class="p-3 space-y-2">
+                      <h4 onclick="openDossier('${r.id}')" class="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 cursor-pointer hover:text-emerald-500">${escapeHtml(r.title)}</h4>
+                      <div class="space-y-1">
+                        <div class="flex justify-between text-[10px] font-mono text-slate-500">
+                          <span>${formatINRCompact(fund.raised)} raised</span>
+                          <span class="text-emerald-500 font-bold">${fund.pct}%</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-obsidian-800 overflow-hidden">
+                          <div class="h-full bg-gradient-to-r from-emerald-500 to-cyan-500" style="width:${fund.pct}%"></div>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5 pt-1">
+                        <button onclick="openDossier('${r.id}')" class="flex-1 py-1.5 rounded-lg bg-slate-200/80 dark:bg-obsidian-800 text-[10px] font-bold text-slate-800 dark:text-slate-200">Dossier</button>
+                        ${r.status !== 'Resolved' ? `<button onclick="openFundModal('${r.id}', 'crowdfund')" class="py-1.5 px-2.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">Fund ₹</button>` : ''}
+                      </div>
+                    </div>
+                  </article>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderTrackerTable(list) {
+      document.getElementById('tracker-table-body').innerHTML = !list.length
+        ? `<tr><td colspan="6" class="py-10 text-center text-xs text-slate-400">No matching Bengaluru tickets.</td></tr>`
+        : list.map(r => {
+            const sev = SEVERITY_META[r.severity] || SEVERITY_META.Medium;
+            const st = STAGE_META[r.status] || STAGE_META.Reported;
+            const fund = getTicketFunding(r.id);
+            return `<tr class="hover:bg-slate-50 dark:hover:bg-obsidian-800/60 transition">
+              <td class="py-3 px-4"><p onclick="openDossier('${r.id}')" class="font-bold text-slate-900 dark:text-white cursor-pointer hover:text-emerald-500">${r.id} · ${escapeHtml(r.title)}</p><p class="text-[10px] text-slate-400">${escapeHtml(r.category)}</p></td>
+              <td class="py-3 px-3 font-semibold">${escapeHtml(r.locality)}</td>
+              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${sev.pill}">${r.severity}</span></td>
+              <td class="py-3 px-3 font-mono text-[11px]"><span class="text-emerald-500 font-bold">${fund.pct}%</span> (${formatINRCompact(fund.raised)})</td>
+              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${st.badgeCls}">${r.status}</span></td>
+              <td class="py-3 px-4 text-right space-x-1">
+                <button onclick="openFundModal('${r.id}', 'crowdfund')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">Fund</button>
+                <button onclick="openDossier('${r.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">Inspect</button>
+              </td>
+            </tr>`;
+          }).join('');
+    }
+
+    // =========================================================================
+    // 9. CASE DOSSIER DRAWER, EXPORTS & WARD ANALYTICS
+    // =========================================================================
+    function openDossier(id) {
+      const r = reports.find(x => x.id === id);
+      if (!r) return;
+      activeDossierId = id;
+      const sev = SEVERITY_META[r.severity] || SEVERITY_META.Medium;
+      const st = STAGE_META[r.status] || STAGE_META.Reported;
+      const fund = getTicketFunding(r.id);
+
+      document.getElementById('dos-id').textContent = r.id;
+      document.getElementById('dos-sev').textContent = r.severity;
+      document.getElementById('dos-sev').className = `px-2 py-0.5 rounded-md text-[10px] font-bold ${sev.pill}`;
+      document.getElementById('dos-status').textContent = r.status;
+      document.getElementById('dos-status').className = `px-2 py-0.5 rounded-md text-[10px] font-bold ${st.badgeCls}`;
+
+      const img = document.getElementById('dos-photo');
+      img.src = r.photo;
+      img.onerror = () => { img.src = fallbackImgUrl(r.locality); };
+
+      document.getElementById('dos-category').textContent = r.category;
+      document.getElementById('dos-title').textContent = r.title;
+      document.getElementById('dos-locality').textContent = `${r.locality} (${r.zone})`;
+      document.getElementById('dos-agency').textContent = r.agency;
+      document.getElementById('dos-radius').textContent = `${r.radius}m radius`;
+      document.getElementById('dos-desc').textContent = r.desc;
+      document.getElementById('dos-upvotes').textContent = r.upvotes;
+
+      document.getElementById('dos-fund-pct').textContent = `${fund.pct}%`;
+      document.getElementById('dos-fund-bar').style.width = `${fund.pct}%`;
+      document.getElementById('dos-fund-amounts').textContent = `${formatINRCompact(fund.raised)} / ${formatINRCompact(fund.target)}`;
+
+      document.getElementById('dos-timeline').innerHTML = (r.timeline || []).map(t => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200/80 dark:border-white/[0.06] space-y-1">
+          <div class="flex items-center justify-between text-[10px]">
+            <span class="font-bold text-emerald-600 dark:text-emerald-400">${escapeHtml(t.actor)}</span>
+            <span class="font-mono text-slate-400">${escapeHtml(t.time)}</span>
+          </div>
+          <p class="text-xs text-slate-700 dark:text-slate-300">${escapeHtml(t.note)}</p>
+        </div>`).join('');
+
+      document.getElementById('dossier-backdrop').classList.remove('hidden');
+      const drawer = document.getElementById('case-dossier-drawer');
+      drawer.classList.remove('drawer-closed');
+      drawer.classList.add('drawer-open');
+      lucide.createIcons();
+    }
+
+    function closeDossier() {
+      const drawer = document.getElementById('case-dossier-drawer');
+      drawer.classList.remove('drawer-open');
+      drawer.classList.add('drawer-closed');
+      document.getElementById('dossier-backdrop').classList.add('hidden');
+    }
+
+    function toggleVerifyDossier() {
+      const r = reports.find(x => x.id === activeDossierId);
+      if (!r) return;
+      const idx = metaState.upvotedIds.indexOf(r.id);
+      if (idx === -1) { metaState.upvotedIds.push(r.id); r.upvotes += 1; showToast(`Verified ${r.id}!`, 'success'); }
+      else { metaState.upvotedIds.splice(idx, 1); r.upvotes = Math.max(0, r.upvotes - 1); }
+      saveState();
+      openDossier(r.id);
+    }
+
+    function copyIncidentBrief() {
+      const r = reports.find(x => x.id === activeDossierId);
+      if (!r) return;
+      copyToClipboard(`[EcoWatch Bengaluru · ${r.id}] ${r.severity} — ${r.title} (${r.locality}, ${r.agency})`, `Copied ${r.id} brief!`);
+    }
+
+    function flyToActiveDossier() {
+      const r = reports.find(x => x.id === activeDossierId);
+      if (!r) return;
+      closeDossier();
+      switchTab('map');
+      focusLocality(r.locality);
+      safeFlyTo(r.lat, r.lng, 15);
+    }
+
+    function postTimelineUpdate(e) {
+      e.preventDefault();
+      const r = reports.find(x => x.id === activeDossierId);
+      const input = document.getElementById('dos-note-input');
+      if (!r || !input.value.trim()) return;
+      r.timeline.unshift({ time: nowStamp(), actor: 'Verified Citizen', status: r.status, note: input.value.trim() });
+      input.value = '';
+      saveState();
+      openDossier(r.id);
+      showToast('Timeline update posted.', 'success');
+    }
+
+    function openLightboxFromDrawer() {
+      const r = reports.find(x => x.id === activeDossierId);
+      if (!r) return;
+      document.getElementById('lightbox-img').src = r.photo;
+      document.getElementById('lightbox-caption').textContent = `${r.id} · ${r.locality} — ${r.title}`;
+      document.getElementById('hd-lightbox').classList.remove('hidden');
+    }
+    function closeLightbox() { document.getElementById('hd-lightbox').classList.add('hidden'); }
+
+    function exportCSV() {
+      const header = ['ID', 'Title', 'Locality', 'Zone', 'Category', 'Severity', 'Status', 'Agency', 'Raised_INR'];
+      const rows = reports.map(r => [r.id, r.title, r.locality, r.zone, r.category, r.severity, r.status, r.agency, getTicketFunding(r.id).raised].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      const blob = new Blob([[header.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `EcoWatch_Bengaluru.csv`; a.click(); URL.revokeObjectURL(url);
+      showToast('Exported CSV!', 'success');
+    }
+
+    function renderCityAnalytics() {
+      if (typeof Chart === 'undefined') return;
+      Object.values(charts).forEach(c => c && c.destroy());
+      charts = {};
+      const textColor = isDark ? '#CBD5E1' : '#334155';
+      const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.08)';
+
+      const catCounts = {};
+      reports.forEach(r => { catCounts[r.category] = (catCounts[r.category] || 0) + 1; });
+      charts.cat = new Chart(document.getElementById('chart-category'), {
+        type: 'doughnut',
+        data: { labels: Object.keys(catCounts), datasets: [{ data: Object.values(catCounts), backgroundColor: ['#10B981', '#F43F5E', '#06B6D4', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6', '#64748B'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: textColor, boxWidth: 10, font: { size: 10 } } } } }
+      });
+
+      charts.status = new Chart(document.getElementById('chart-status'), {
+        type: 'bar',
+        data: { labels: STATUS_ORDER, datasets: [{ data: STATUS_ORDER.map(s => reports.filter(r => r.status === s).length), backgroundColor: ['#64748B', '#06B6D4', '#F59E0B', '#10B981'], borderRadius: 8 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: textColor }, grid: { display: false } }, y: { ticks: { color: textColor, stepSize: 1 }, grid: { color: gridColor } } } }
+      });
+
+      // Funding Raised by BBMP Zone
+      const zoneFund = {};
+      reports.forEach(r => { zoneFund[r.zone] = (zoneFund[r.zone] || 0) + getTicketFunding(r.id).raised; });
+      charts.zoneFund = new Chart(document.getElementById('chart-zone-funding'), {
+        type: 'bar',
+        data: { labels: Object.keys(zoneFund), datasets: [{ label: 'Raised (₹)', data: Object.values(zoneFund), backgroundColor: '#10B981', borderRadius: 8 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: textColor }, grid: { color: gridColor } }, y: { ticks: { color: textColor }, grid: { display: false } } } }
+      });
+
+      const wardStats = BENGALURU_LOCALITIES.map(l => {
+        const active = reports.filter(r => r.locality === l.name && r.status !== 'Resolved');
+        const pen = active.reduce((a, r) => a + (r.severity === 'Critical' ? 24 : r.severity === 'High' ? 14 : 8), 0);
+        return { name: l.name, zone: l.zone, activeCount: active.length, score: Math.max(22, 94 - pen) };
+      }).filter(w => w.activeCount > 0).sort((a, b) => a.score - b.score);
+
+      document.getElementById('ward-leaderboard-list').innerHTML = wardStats.map(w => `
+        <button onclick="switchTab('map');focusLocality('${w.name}')"
+          class="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-obsidian-950 border border-slate-200 dark:border-white/[0.06] hover:border-emerald-500/40 flex items-center justify-between gap-2 transition text-left">
+          <div>
+            <p class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(w.name)}</p>
+            <p class="text-[10px] text-slate-400">BBMP ${w.zone} · ${w.activeCount} active hazard(s)</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-lg font-mono text-xs font-bold ${w.score >= 75 ? 'bg-emerald-500/15 text-emerald-500' : w.score >= 50 ? 'bg-amber-500/15 text-amber-500' : 'bg-rose-500/15 text-rose-500'}">${w.score}/100</span>
+        </button>`).join('');
+    }
+
+    // =========================================================================
+    // 10. UTILITIES
+    // =========================================================================
+    function formatINRCompact(num) {
+      if (num >= 100000) return `₹${(num / 100000).toFixed(2)}L`;
+      return `₹${Math.round(num).toLocaleString('en-IN')}`;
+    }
+
+    function haversineMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getNearestLocality(lat, lng) {
+      let best = BENGALURU_LOCALITIES[0], min = Infinity;
+      BENGALURU_LOCALITIES.forEach(l => { const d = haversineMeters(lat, lng, l.lat, l.lng); if (d < min) { min = d; best = l; } });
+      return best;
+    }
+
+    function jaccardSim(a, b) {
+      const tok = s => new Set((s || '').toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(w => w.length > 2));
+      const sA = tok(a), sB = tok(b);
+      if (!sA.size || !sB.size) return 0;
+      let inter = 0; sA.forEach(w => { if (sB.has(w)) inter++; });
+      return inter / (sA.size + sB.size - inter);
+    }
+
+    function copyToClipboard(text, successMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        showToast(successMsg || 'Copied!', 'success');
+      } catch { showToast('Unable to copy in this browser.', 'warning'); }
+    }
+
+    function showToast(msg, type = 'info') {
+      const stack = document.getElementById('toast-stack');
+      const colors = { success: 'bg-emerald-600 text-white border-emerald-400/40', warning: 'bg-amber-500 text-slate-950 border-amber-300/50', info: 'bg-slate-900 dark:bg-obsidian-800 text-white border-white/15' };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs font-bold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; }, 2800);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function nowStamp() {
+      const d = new Date();
+      return d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
